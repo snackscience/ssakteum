@@ -621,7 +621,7 @@ function tAi_() {
 function tAiSet_(b) {
   var P = PropertiesService.getScriptProperties();
   if (b.clearKey) P.deleteProperty('GEMINI_API_KEY');
-  if (b.key) { var k = String(b.key).trim(); if (!/^[A-Za-z0-9_\-]{20,80}$/.test(k)) fail_(400, 'AI 키 형식이 맞지 않아요. Google AI Studio에서 받은 키를 그대로 붙여 넣어 주세요.'); P.setProperty('GEMINI_API_KEY', k); }
+  if (b.key) { var k = String(b.key).trim(); if (!/^[A-Za-z0-9_.\-]{20,300}$/.test(k)) fail_(400, 'AI 키 형식이 맞지 않아요. Google AI Studio에서 받은 키를 그대로 붙여 넣어 주세요.'); P.setProperty('GEMINI_API_KEY', k); }
   if (b.model) { var md = String(b.model).trim(); if (!/^[a-z0-9.\-]{3,60}$/.test(md)) fail_(400, '모델 이름이 맞지 않아요.'); P.setProperty('GEMINI_MODEL', md); }
   if (b.limit != null && b.limit !== '') P.setProperty('AI_DAILY_LIMIT', String(Math.max(1, Math.min(500, Number(b.limit) || 60))));
   return tAi_();
