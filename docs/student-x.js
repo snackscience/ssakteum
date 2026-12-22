@@ -13,8 +13,16 @@ function aiLine() {
 const aiWait = msg => `<div class="ai-wait"><span class="dots"><i></i><i></i><i></i></span>${esc(msg)}</div>`;
 async function askAI(kind, payload = {}) {
   if (SAMPLE_MODE) { await new Promise(r => setTimeout(r, 700)); const r = sampleAI(kind, payload); AI.log.unshift(r.log); return r; }
-  const r = await api('/api/ai', { method: 'POST', body: { kind, ...payload } });
+  const body = { kind, ...payload }; delete body._photo; delete body._sm;
+  const r = await api('/api/ai', { method: 'POST', body });
   if (r.fallback) return r;
+  if (r.relay) {
+    let out;
+    try { out = await relayCall(r.relay); } catch (e) { out = { text: '', err: e.message }; }
+    const s2 = await api('/api/ai/save', { method: 'POST', body: { ...r.save, text: out.text || '', model: out.model || '', err: out.err || '' } });
+    if (s2.log) AI.log.unshift(s2.log);
+    return s2;
+  }
   if (r.log) AI.log.unshift(r.log);
   return r;
 }

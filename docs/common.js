@@ -212,3 +212,14 @@ function barChart({ groups, yLabel = '', height = 280, yMax = null, unit = '' })
   });
   return `<div class="chart"><svg viewBox="0 0 ${W} ${H}">${g}</svg></div>`;
 }
+
+/* ---------- AI 중계 서버 호출 (학교 서버가 서명한 요청을 그대로 전달) ---------- */
+async function relayCall(pack) {
+  let res;
+  try { res = await fetch(pack.url, { method: 'POST', body: JSON.stringify(pack.payload) }); }
+  catch (e) { throw new Error('AI 중계 서버에 연결하지 못했어요. 인터넷 연결이나 중계 서버 주소를 확인해 주세요.'); }
+  let j; try { j = await res.json(); } catch (e) { throw new Error('AI 중계 서버의 답을 읽지 못했어요. 중계 서버를 ‘모든 사용자’로 배포했는지 확인해 주세요.'); }
+  if (j.error) throw new Error(j.error);
+  return j;
+}
+async function sha256hex(s) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join(''); }
