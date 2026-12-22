@@ -265,7 +265,7 @@ async function aiView() {
       <div class="sub">학생 화면의 AI 기능(문답 튜터, 설계 점검, 사진 판독, 일지 피드백, 분석 도우미, 보고서 피드백)은 Google Gemini를 써요. 키가 없으면 학생 화면은 <b>규칙 기반 점검</b>으로 대신 동작해요.<br>
       키 받는 곳: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio → API 키 만들기</a> (학교 계정 또는 개인 계정). 키는 서버(스크립트 속성)에만 저장되고 학생에게 보이지 않아요.</div>
       <div class="grid3">
-        <div><label class="f">Gemini API 키 ${A.keyMask ? `<span class="hint">지금: ${esc(A.keyMask)}</span>` : ''}</label><div class="pw"><input class="in" id="aiKey" type="password" autocomplete="off" placeholder="${A.keyMask ? '바꿀 때만 입력' : 'AIza로 시작하는 키'}"><button type="button" class="eye" aria-label="보기"></button></div></div>
+        <div><label class="f">Gemini API 키 ${A.keyMask ? `<span class="hint">지금: ${esc(A.keyMask)}</span>` : ''}</label><div class="pw"><input class="in" id="aiKey" type="password" autocomplete="off" placeholder="${A.keyMask ? '바꿀 때만 입력' : 'AIza… 또는 AQ.… 로 시작하는 키'}"><button type="button" class="eye" aria-label="보기"></button></div></div>
         <div><label class="f">모델</label><select class="in" id="aiModel">${['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest', 'gemini-2.5-pro'].map(m => `<option ${m === st.model ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
         <div><label class="f">모둠별 하루 사용 횟수</label><input class="in" id="aiLimit" type="number" min="1" max="500" value="${st.limit}"></div></div>
       <div class="row" style="margin-top:12px"><button class="btn pri" id="aiSave">저장</button><button class="btn" id="aiTest" ${st.on ? '' : 'disabled'}>연결 시험</button>${A.keyMask ? '<button class="btn danger" id="aiDel">키 지우기</button>' : ''}<span class="muted small" id="aiMsg"></span></div></div>
