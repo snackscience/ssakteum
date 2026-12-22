@@ -1,0 +1,145 @@
+// 공통 도우미: API, 화면 조각, 통계, SVG 차트
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const COLORS = ['#3866e6', '#16a37f', '#f08a3c', '#8b5cf6', '#d14b6b', '#0e9aa7', '#a16207', '#64748b', '#be185d', '#15803d'];
+
+// 모든 요청은 Apps Script 웹 앱 하나(API_URL)로 보냅니다. 로그인 토큰은 이 기기(localStorage)에 저장해요.
+const TOKEN_KEY = 'ssak_token';
+async function api(url, opt = {}) {
+  if (!window.API_URL || /붙여/.test(window.API_URL)) throw new Error('config.js 에 Apps Script 웹 앱 주소를 먼저 넣어 주세요.');
+  const [path, qs] = url.split('?');
+  const payload = { method: opt.method || 'GET', path, query: Object.fromEntries(new URLSearchParams(qs || '')), body: opt.body || {}, token: localStorage.getItem(TOKEN_KEY) || '' };
+  let j;
+  try {
+    const r = await fetch(window.API_URL, { method: 'POST', body: JSON.stringify(payload), redirect: 'follow' }); // text/plain → 사전요청 없음
+    j = await r.json();
+  } catch (e) { throw new Error('서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
+  if (j.status === 401 && !path.includes('/login')) { localStorage.removeItem(TOKEN_KEY); if (!/index\.html$|\/$/.test(location.pathname)) location.href = './'; throw new Error(j.error); }
+  if (j.status !== 200) throw new Error(j.error || '문제가 생겼어요. 다시 시도해 주세요.');
+  if (j.data && j.data.token) localStorage.setItem(TOKEN_KEY, j.data.token);
+  if (path === '/api/logout') localStorage.removeItem(TOKEN_KEY);
+  return j.data;
+}
+function toast(msg) {
+  let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg; t.classList.add('on'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('on'), 2200);
+}
+const todayKST = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const WD = ['일', '월', '화', '수', '목', '금', '토'];
+const wday = d => WD[new Date(d + 'T00:00:00').getDay()];
+const isWeekendNext = d => { const w = new Date(d + 'T00:00:00').getDay(); return w === 5 || w === 6 || w === 0; };
+const fmtDate = d => { const [, m, dd] = d.split('-'); return `${+m}/${+dd}(${wday(d)})`; };
+const fx = (v, n = 2) => v == null || !isFinite(v) ? '–' : Number(v).toFixed(n);
+
+// ---------- 통계 ----------
+const S = {
+  mean: a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN,
+  sd: a => { if (a.length < 2) return NaN; const m = S.mean(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - 1)); },
+  se: a => S.sd(a) / Math.sqrt(a.length),
+  tcrit(df) { // 95% 양측 t 임계값(근사)
+    const T = { 1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262, 10: 2.228, 12: 2.179, 15: 2.131, 20: 2.086, 25: 2.06, 30: 2.042, 40: 2.021, 60: 2.0, 120: 1.98 };
+    if (df <= 0) return NaN; const ks = Object.keys(T).map(Number); let k = ks.find(x => x >= df) || 120; return df > 120 ? 1.96 : T[k];
+  },
+  ci(a) { const m = S.mean(a), h = S.tcrit(a.length - 1) * S.se(a); return [m - h, m + h]; },
+  // 정규화 불완전 베타 함수 → F 분포 p값
+  betacf(a, b, x) { let qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap; if (Math.abs(d) < 1e-30) d = 1e-30; d = 1 / d; let h = d;
+    for (let m = 1; m <= 200; m++) { const m2 = 2 * m; let aa = m * (b - m) * x / ((qam + m2) * (a + m2)); d = 1 + aa * d; if (Math.abs(d) < 1e-30) d = 1e-30; c = 1 + aa / c; if (Math.abs(c) < 1e-30) c = 1e-30; d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2)); d = 1 + aa * d; if (Math.abs(d) < 1e-30) d = 1e-30; c = 1 + aa / c; if (Math.abs(c) < 1e-30) c = 1e-30; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 3e-12) break; } return h; },
+  lgamma(z) { const g = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+    let x = z, y = z, t = x + 5.5; t -= (x + .5) * Math.log(t); let s = 1.000000000190015; for (const c of g) s += c / ++y; return -t + Math.log(2.5066282746310005 * s / x); },
+  ibeta(x, a, b) { if (x <= 0) return 0; if (x >= 1) return 1; const bt = Math.exp(S.lgamma(a + b) - S.lgamma(a) - S.lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * S.betacf(a, b, x) / a : 1 - bt * S.betacf(b, a, 1 - x) / b; },
+  fP(F, d1, d2) { return S.ibeta(d2 / (d2 + d1 * F), d2 / 2, d1 / 2); },
+  anova(groups) { // groups: [[...], ...]
+    const g = groups.filter(a => a.length); const all = g.flat(); const N = all.length, k = g.length;
+    if (k < 2 || N - k < 1) return null; const gm = S.mean(all);
+    const ssb = g.reduce((s, a) => s + a.length * (S.mean(a) - gm) ** 2, 0);
+    const ssw = g.reduce((s, a) => { const m = S.mean(a); return s + a.reduce((t, v) => t + (v - m) ** 2, 0); }, 0);
+    const d1 = k - 1, d2 = N - k; const F = (ssb / d1) / (ssw / d2 || 1e-12);
+    return { F, d1, d2, p: S.fP(F, d1, d2), eta2: ssb / (ssb + ssw || 1e-12) };
+  },
+  pText: p => p == null || !isFinite(p) ? '–' : p < .0001 ? '.0001보다 작음' : p.toFixed(4).replace(/^0/, ''),
+};
+
+// ---------- SVG 차트 ----------
+// 꺾은선: xs = 날짜 라벨 배열, series = [{name,color,ys:[값|null], errs:[반폭|null]}]
+function lineChart({ xs, series, yLabel = '', yMin = 0, height = 300, fine = 0 }) {
+  const W = 720, H = height, L = 56, R = 34, T = 18, B = 42;
+  const vals = series.flatMap(s => s.ys.map((y, i) => y == null ? null : y + (s.errs?.[i] || 0))).filter(v => v != null);
+  if (!vals.length || !xs.length) return '<div class="muted small" style="padding:30px;text-align:center">아직 그릴 데이터가 없어요.</div>';
+  let yMax = Math.max(...vals); const lo = yMin ?? Math.min(...vals); if (yMax <= lo) yMax = lo + 1;
+  const step = Math.max(fine || 0, niceStep((yMax - lo) / 5)); yMax = Math.ceil(yMax / step - 1e-9) * step;
+  const X = i => xs.length === 1 ? (L + W - R) / 2 : L + (W - L - R) * i / (xs.length - 1);
+  const Y = v => T + (H - T - B) * (1 - (v - lo) / (yMax - lo));
+  let g = '';
+  g += fineGrid(lo, yMax, fine, Y, L, W - R);
+  const dec = fine ? 1 : (step < 1 ? 1 : 0);
+  for (let i = 0, v = lo; v <= yMax + 1e-9; i++, v = lo + i * step) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#dfe4ee"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="#7b849b">${v.toFixed(dec)}</text>`;
+  const every = Math.ceil(xs.length / 10);
+  xs.forEach((x, i) => { if (i % every === 0) g += `<text x="${X(i)}" y="${H - B + 18}" text-anchor="middle" font-size="11" fill="#7b849b">${esc(x)}</text>`; });
+  g += `<text x="14" y="${(T + H - B) / 2}" transform="rotate(-90 14 ${(T + H - B) / 2})" text-anchor="middle" font-size="11.5" fill="#46506b">${esc(yLabel)}</text>`;
+  for (const s of series) {
+    let d = '', pen = false;
+    s.ys.forEach((y, i) => { if (y == null) { pen = false; return; } d += (pen ? 'L' : 'M') + X(i) + ' ' + Y(y) + ' '; pen = true; });
+    g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.4" stroke-linejoin="round" ${s.dash ? 'stroke-dasharray="6 5"' : ''}/>`;
+    s.ys.forEach((y, i) => { if (y == null) return; const e = s.errs?.[i];
+      if (e) g += `<line x1="${X(i)}" x2="${X(i)}" y1="${Y(y - e)}" y2="${Y(y + e)}" stroke="${s.color}" stroke-width="1.5" opacity=".6"/>`;
+      g += `<circle cx="${X(i)}" cy="${Y(y)}" r="4" fill="#fff" stroke="${s.color}" stroke-width="2.2"><title>${esc(s.name)} ${esc(xs[i])}: ${fx(y, fine ? 1 : 1)}</title></circle>`; });
+  }
+  const leg = series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('');
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}">${g}</svg><div class="legend">${leg}</div></div>`;
+}
+// 점 그래프 + 평균·95% 신뢰구간 (종이컵 비행체의 조건 비교 그림과 같은 방식)
+function dotPlot({ groups, yLabel = '', height = 300, fine = 0 }) {
+  const W = 720, H = height, L = 56, R = 16, T = 18, B = 42;
+  const all = groups.flatMap(g => g.values); if (!all.length) return '<div class="muted small" style="padding:30px;text-align:center">아직 그릴 데이터가 없어요.</div>';
+  const cis = groups.map(g => g.values.length > 1 ? S.ci(g.values) : [S.mean(g.values), S.mean(g.values)]);
+  let lo = Math.min(...all, ...cis.map(c => c[0])), hi = Math.max(...all, ...cis.map(c => c[1]));
+  if (hi === lo) { hi += .5; lo -= .5; } const pad = (hi - lo) * .12; lo = Math.max(0, lo - pad); hi += pad;
+  const step = Math.max(fine || 0, niceStep((hi - lo) / 5));
+  if (fine) { lo = Math.floor(lo / fine + 1e-9) * fine; hi = Math.ceil(hi / fine - 1e-9) * fine; }
+  const Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo)); const bw = (W - L - R) / groups.length;
+  let g = fineGrid(lo, hi, fine, Y, L, W - R); const dec = fine ? 1 : (step < 1 ? 1 : 0);
+  for (let i = 0, v0 = Math.ceil(lo / step - 1e-9) * step, v = v0; v <= hi + 1e-9; i++, v = v0 + i * step) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#dfe4ee"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="#7b849b">${v.toFixed(dec)}</text>`;
+  g += `<text x="14" y="${(T + H - B) / 2}" transform="rotate(-90 14 ${(T + H - B) / 2})" text-anchor="middle" font-size="11.5" fill="#46506b">${esc(yLabel)}</text>`;
+  groups.forEach((gr, i) => {
+    const cx = L + bw * i + bw / 2; let seed = 7 + i * 13; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    gr.values.forEach(v => g += `<circle cx="${cx - bw * .14 + (rnd() - .5) * bw * .32}" cy="${Y(v)}" r="3.6" fill="${gr.color}" opacity=".55"/>`);
+    const m = S.mean(gr.values), [a, b] = cis[i], mx = cx + bw * .16;
+    g += `<line x1="${mx}" x2="${mx}" y1="${Y(a)}" y2="${Y(b)}" stroke="${gr.color}" stroke-width="2"/><line x1="${mx - 6}" x2="${mx + 6}" y1="${Y(a)}" y2="${Y(a)}" stroke="${gr.color}" stroke-width="2"/><line x1="${mx - 6}" x2="${mx + 6}" y1="${Y(b)}" y2="${Y(b)}" stroke="${gr.color}" stroke-width="2"/>`;
+    g += `<rect x="${mx - 6}" y="${Y(m) - 6}" width="12" height="12" rx="2" fill="${gr.color}"><title>${esc(gr.name)} 평균 ${fx(m)}</title></rect>`;
+    g += `<text x="${cx}" y="${H - B + 20}" text-anchor="middle" font-size="12" font-weight="700" fill="#1b2440">${esc(gr.name)}</text>`;
+  });
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}">${g}</svg><div class="legend"><span>● 점: 실제 측정값</span><span>■ 평균</span><span>│ 95% 신뢰구간</span></div></div>`;
+}
+// 0.1cm 같은 가는 눈금선(fine 간격). 너무 촘촘하면(80칸 넘음) 그리지 않음
+function fineGrid(lo, hi, fine, Y, x1, x2) {
+  if (!fine || (hi - lo) / fine > 80) return '';
+  let g = ''; for (let i = 0, v = Math.ceil(lo / fine - 1e-9) * fine; v <= hi + 1e-9; i++, v = Math.ceil(lo / fine - 1e-9) * fine + i * fine)
+    g += `<line x1="${x1}" x2="${x2}" y1="${Y(v)}" y2="${Y(v)}" stroke="#f1f3f8"/>`;
+  return g;
+}
+function niceStep(x) { const p = 10 ** Math.floor(Math.log10(x || 1)); const f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
+
+// 사진 줄이기 (긴 변 1600px, JPEG)
+async function shrinkImage(file, max = 1600) {
+  const bmp = await createImageBitmap(file).catch(() => null); if (!bmp) return file;
+  const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .84));
+  return new File([blob], 'photo.jpg', { type: 'image/jpeg' });
+}
+function lightbox(src, cap) {
+  const d = document.createElement('div'); d.className = 'lightbox';
+  d.innerHTML = `<div><img src="${esc(src)}" alt=""><div class="lb-cap">${esc(cap || '')}</div></div>`;
+  d.onclick = () => d.remove(); document.body.appendChild(d);
+}
+// 기록 한 줄 요약값
+function recStats(r) {
+  const L = (r.lengths || []).filter(v => isFinite(v));
+  return { n: L.length, mean: L.length ? S.mean(L) : null, rate: r.seeds ? 100 * (r.germinated || 0) / r.seeds : null };
+}
+
+const toDataURL = file => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });

@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>교사 · 싹·틔·움 탐구</title>
+<link rel="stylesheet" href="app.css">
+<style>
+  .slips{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .slip{border:1.5px dashed #a3abc0;border-radius:12px;padding:14px;display:grid;grid-template-columns:1fr 110px;gap:10px;background:#fff;break-inside:avoid}
+  .slip h4{margin:0 0 6px;font-size:14px}
+  .slip .kv{font-size:12.5px;line-height:1.7}.slip .kv b{font-size:15px}
+  .slip .qrb{width:110px;height:110px}.slip .qrb img,.slip .qrb canvas{width:110px!important;height:110px!important}
+  .slip .pv{font-size:11px;color:#7a8b86;margin-top:4px}
+  @media print{.slips{grid-template-columns:repeat(2,1fr)} .card{border:0} body.printing-slips .card:not(.slip-card){display:none} }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#base"><span class="logo">싹</span>싹·틔·움 탐구</a>
+  <span class="pill">교사</span>
+  <span class="sp"></span>
+  <button class="btn sm" id="logout">로그아웃</button>
+</header>
+<main class="wrap">
+  <div class="tabs" id="mainTabs">
+    <button class="tab" data-v="base">기준 조건 모아 보기</button>
+    <button class="tab" data-v="data">데이터</button>
+    <button class="tab" data-v="photos">사진</button>
+    <button class="tab" data-v="reports">모둠 보고서</button>
+    <button class="tab" data-v="manage">학급·모둠 관리</button>
+  </div>
+  <div id="view"></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+const BASE = location.origin + location.pathname.replace(/[^/]*$/, '');
+let OV; const F = { dates: new Set(), groups: new Set() };
+const gColor = gid => COLORS[OV.groups.findIndex(g => g.id === gid) % COLORS.length];
+$('#logout').onclick = async () => { await api('/api/logout', { method: 'POST' }); location.href = './'; };
+$$('#mainTabs .tab').forEach(b => b.onclick = () => location.hash = b.dataset.v);
+async function boot() { const me = await api('/api/me'); if (me.role !== 'teacher') return location.href = './'; await reload(); window.onhashchange = route; route(); }
+async function reload() { OV = await api('/api/t/overview'); }
+function route() {
+  const v = (location.hash || '#base').slice(1).split('?')[0];
+  $$('#mainTabs .tab').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  ({ base: baseView, data: dataView, photos: photosView, reports: reportsView, manage: manageView }[v] || baseView)();
+}
+const qs = (extra = {}) => new URLSearchParams({ dates: [...F.dates].join(','), groups: [...F.groups].join(','), ...extra }).toString();
+function filterBar(redraw, { dates = OV.dates } = {}) {
+  return `<div class="filter">
+    <b>날짜</b><div class="chips" data-f="dates"><button class="chip ${!F.dates.size ? 'on' : ''}" data-v="">전체</button>${dates.map(d => `<button class="chip ${F.dates.has(d) ? 'on' : ''}" data-v="${d}">${fmtDate(d)}</button>`).join('')}</div>
+    <b>모둠</b><div class="chips" data-f="groups"><button class="chip ${!F.groups.size ? 'on' : ''}" data-v="">전체</button>${OV.groups.map(g => `<button class="chip ${F.groups.has(g.id) ? 'on' : ''}" data-v="${g.id}">${esc(g.nickname)}</button>`).join('')}</div>
+  </div>`;
+}
+function bindFilter(redraw) {
+  $$('.filter .chips').forEach(box => $$('.chip', box).forEach(b => b.onclick = () => {
+    const set = F[box.dataset.f]; const v = box.dataset.f === 'groups' ? +b.dataset.v : b.dataset.v;
+    if (!b.dataset.v) set.clear(); else set.has(v) ? set.delete(v) : set.add(v); redraw(); }));
+}
+const empty = msg => `<div class="card"><p class="muted">${msg}</p></div>`;
+
+/* ---------- 기준 조건 모아 보기 ---------- */
+let baseMeasure = 'len', baseTab = 'growth', baseDate = null;
+async function baseView() {
+  if (!OV.groups.length) return $('#view').innerHTML = empty('먼저 「학급·모둠 관리」에서 모둠을 만들어 주세요.');
+  const recs = (await api('/api/t/records?' + qs({ base: '1' }))).filter(r => !r.excluded);
+  const dates = [...new Set(recs.map(r => r.date))].sort();
+  const gids = [...new Set(recs.map(r => r.group_id))];
+  const groups = OV.groups.filter(g => gids.includes(g.id));
+  const val = r => { const s = recStats(r); return baseMeasure === 'len' ? s.mean : s.rate; };
+  const unit = baseMeasure === 'len' ? '평균 뿌리 길이 (cm)' : '발아율 (%)';
+  const waterInfo = [...new Set(OV.groups.map(g => g.plan.conditions?.find(c => c.isBase)?.water).filter(v => v != null))];
+  let body = '';
+  if (!recs.length) body = '<p class="muted">기준 조건 기록이 아직 없어요.</p>';
+  else if (baseTab === 'growth') {
+    const series = groups.map(g => ({ name: g.nickname, color: gColor(g.id), ys: dates.map(d => { const r = recs.find(x => x.group_id === g.id && x.date === d); return r ? val(r) : null; }) }));
+    const pooled = dates.map(d => { const vs = recs.filter(r => r.date === d).map(val).filter(v => v != null); return vs.length ? S.mean(vs) : null; });
+    const perr = dates.map(d => { const vs = recs.filter(r => r.date === d).map(val).filter(v => v != null); return vs.length > 1 ? S.tcrit(vs.length - 1) * S.se(vs) : null; });
+    series.push({ name: '전체 모둠 평균', color: '#1b2440', ys: pooled, errs: perr, dash: true });
+    const last = dates[dates.length - 1]; const lastVals = recs.filter(r => r.date === last);
+    const lens = lastVals.flatMap(r => r.lengths); const rates = lastVals.map(r => recStats(r).rate).filter(v => v != null);
+    body = `<div class="stats"><div class="stat"><div class="k">참여 모둠</div><div class="v">${groups.length}<small>모둠</small></div></div>
+        <div class="stat"><div class="k">관찰 날짜</div><div class="v">${dates.length}<small>일</small></div></div>
+        <div class="stat"><div class="k">${fmtDate(last)} 평균 발아율</div><div class="v">${fx(S.mean(rates), 0)}<small>%</small></div></div>
+        <div class="stat"><div class="k">${fmtDate(last)} 평균 뿌리</div><div class="v">${fx(S.mean(lens), 1)}<small>cm</small></div></div></div>
+      ${lineChart({ xs: dates.map(fmtDate), series, yLabel: unit, fine: baseMeasure === 'len' ? 0.1 : 0 })}
+      <div class="tbl-wrap" style="margin-top:12px"><table class="tbl"><tr><th>날짜</th>${groups.map(g => `<th>${esc(g.nickname)}</th>`).join('')}<th>평균</th></tr>
+        ${dates.map((d, i) => `<tr><td>${fmtDate(d)}</td>${groups.map(g => { const r = recs.find(x => x.group_id === g.id && x.date === d); return `<td>${r ? fx(val(r), 1) + `<div class="small muted">${r.water_ml ?? '–'}mL</div>` : '–'}</td>`; }).join('')}<td><b>${fx(pooled[i], 1)}</b></td></tr>`).join('')}</table></div>`;
+  } else {
+    if (!baseDate || !dates.includes(baseDate)) baseDate = dates[dates.length - 1];
+    const gs = groups.map(g => { const r = recs.find(x => x.group_id === g.id && x.date === baseDate);
+      return { name: g.nickname, color: gColor(g.id), values: !r ? [] : baseMeasure === 'len' ? r.lengths : (r.seeds ? [recStats(r).rate] : []) }; }).filter(g => g.values.length);
+    const A = baseMeasure === 'len' ? S.anova(gs.map(g => g.values)) : null;
+    body = `<div class="row" style="margin-bottom:10px"><b class="small">날짜</b><select class="in" id="bd" style="max-width:220px">${dates.map(d => `<option ${d === baseDate ? 'selected' : ''} value="${d}">${fmtDate(d)}</option>`).join('')}</select></div>
+      <div class="tbl-wrap"><table class="tbl"><tr><th>모둠</th><th>n</th><th>평균</th><th>SD</th></tr>${gs.map(g => `<tr><td>${esc(g.name)}</td><td>${g.values.length}</td><td>${fx(S.mean(g.values))}</td><td>${fx(S.sd(g.values))}</td></tr>`).join('')}</table></div>
+      ${dotPlot({ groups: gs, yLabel: unit, fine: baseMeasure === 'len' ? 0.1 : 0 })}
+      ${A ? `<div class="stats" style="margin-top:12px"><div class="stat"><div class="k">F(${A.d1}, ${A.d2})</div><div class="v">${fx(A.F, 3)}</div></div><div class="stat"><div class="k">p</div><div class="v" style="font-size:17px">${S.pText(A.p)}</div></div><div class="stat"><div class="k">η²</div><div class="v">${fx(A.eta2, 3)}</div></div></div>` : ''}
+      <div class="explain"><b>수업에서 쓰기</b>모든 모둠이 같은 기준 조건으로 키웠는데도 결과가 다르다면, 그 차이는 측정 방법·위치·물 주기 습관 같은 다른 요인에서 왔을 수 있어요. 재현성과 통제 변인을 이야기하기 좋은 자료예요.</div>`;
+  }
+  $('#view').innerHTML = `<div class="card"><h2>기준 조건 모아 보기</h2>
+    <div class="sub">모든 모둠의 “보통으로 물 주기(기준 조건)” 기록만 모았어요. 제외 표시한 기록은 빠져요.${waterInfo.length ? ` 모둠들이 계획한 기준 물의 양: <b>${waterInfo.join(', ')}mL</b>${waterInfo.length > 1 ? ' <span class="tag wait">모둠마다 달라요</span>' : ''}` : ''}</div>
+    ${filterBar()}
+    <div class="row"><label class="f" style="margin:0">측정값</label><select class="in" id="bm" style="max-width:220px"><option value="len" ${baseMeasure === 'len' ? 'selected' : ''}>뿌리 길이 (cm)</option><option value="rate" ${baseMeasure === 'rate' ? 'selected' : ''}>발아율 (%)</option></select></div>
+    <div class="tabs" style="margin-top:12px"><button class="tab ${baseTab === 'growth' ? 'on' : ''}" data-t="growth">날짜별 변화</button><button class="tab ${baseTab === 'day' ? 'on' : ''}" data-t="day">한 날짜 모둠 비교</button></div>
+    ${body}</div>`;
+  bindFilter(baseView);
+  $('#bm').onchange = e => { baseMeasure = e.target.value; baseView(); };
+  $$('#view .tabs .tab').forEach(b => b.onclick = () => { baseTab = b.dataset.t; baseView(); });
+  const bd = $('#bd'); if (bd) bd.onchange = e => { baseDate = e.target.value; baseView(); };
+}
+
+/* ---------- 데이터 ---------- */
+let onlyBase = false;
+async function dataView() {
+  const recs = await api('/api/t/records?' + qs({ base: onlyBase ? '1' : '' }));
+  $('#view').innerHTML = `<div class="card"><div class="row"><h2 style="flex:1">데이터</h2>
+      <button class="btn sm" id="csv">⬇ CSV 내려받기</button></div>
+    <div class="sub">날짜·모둠을 골라 보세요. 아무것도 안 고르면 전체예요.</div>
+    ${filterBar()}
+    <label class="small" style="display:flex;gap:6px;align-items:center;margin-bottom:10px"><input type="checkbox" id="ob" ${onlyBase ? 'checked' : ''}> 기준 조건만 보기</label>
+    <div class="stats" style="margin-bottom:12px"><div class="stat"><div class="k">기록 수</div><div class="v">${recs.length}</div></div>
+      <div class="stat"><div class="k">평균 발아율</div><div class="v">${fx(S.mean(recs.filter(r => !r.excluded).map(r => recStats(r).rate).filter(v => v != null)), 0)}<small>%</small></div></div>
+      <div class="stat"><div class="k">평균 뿌리 길이</div><div class="v">${fx(S.mean(recs.filter(r => !r.excluded).flatMap(r => r.lengths)), 1)}<small>cm</small></div></div></div>
+    ${recs.length ? `<div class="tbl-wrap"><table class="tbl"><tr><th>날짜</th><th>모둠</th><th>조건</th><th>준 물</th><th>씨앗</th><th>발아</th><th>발아율</th><th>뿌리 n</th><th>평균 뿌리</th><th class="l">메모</th></tr>
+      ${recs.map(r => { const s = recStats(r); return `<tr style="${r.excluded ? 'opacity:.5' : ''}"><td>${fmtDate(r.date)}</td><td>${esc(r.nickname)}</td><td>${esc(r.cond_name)} ${r.is_base ? '<span class="tag base">기준</span>' : ''}${r.excluded ? ' <span class="tag ex">제외</span>' : ''}</td>
+        <td>${r.water_ml ?? '–'}mL</td><td>${r.seeds ?? '–'}</td><td>${r.germinated ?? '–'}</td><td>${fx(s.rate, 0)}%</td><td>${s.n}</td><td>${fx(s.mean, 2)}cm</td><td class="l small">${esc(r.memo)}</td></tr>`; }).join('')}
+    </table></div>` : '<p class="muted">조건에 맞는 기록이 없어요.</p>'}</div>`;
+  bindFilter(dataView);
+  $('#csv').onclick = () => downloadCSV(recs);
+  $('#ob').onchange = e => { onlyBase = e.target.checked; dataView(); };
+}
+
+function downloadCSV(recs) {
+  const e = v => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const head = ['날짜', '모둠', '조건', '기준조건', '준 물(mL)', '씨앗 수', '발아 수', '발아율(%)', '뿌리 수', '평균 뿌리 길이(cm)', '뿌리 길이들(cm)', '제외', '메모'];
+  const lines = recs.map(r => { const s = recStats(r); return [r.date, r.nickname, r.cond_name, r.is_base ? 'O' : '', r.water_ml, r.seeds, r.germinated,
+    s.rate == null ? '' : s.rate.toFixed(1), s.n, s.mean == null ? '' : s.mean.toFixed(2), r.lengths.join(' '), r.excluded ? 'O' : '', r.memo].map(e).join(','); });
+  const blob = new Blob(['\ufeff' + [head.join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = '싹틔움_관찰기록_' + todayKST() + '.csv'; a.click();
+}
+
+/* ---------- 사진 ---------- */
+async function photosView() {
+  const ph = await api('/api/t/photos?' + qs());
+  const byDate = {}; ph.forEach(p => (byDate[p.date] ||= []).push(p));
+  $('#view').innerHTML = `<div class="card"><h2>사진</h2><div class="sub">날짜·모둠을 골라 보세요. 사진을 누르면 크게 보여요. 총 ${ph.length}장</div>${filterBar()}
+    ${ph.length ? Object.keys(byDate).sort().reverse().map(d => {
+      const byG = {}; byDate[d].forEach(p => (byG[p.nickname] ||= []).push(p));
+      return `<div class="day-h">${fmtDate(d)} <span class="muted small">${byDate[d].length}장</span></div>` + Object.entries(byG).map(([n, ps]) =>
+        `<div class="small" style="font-weight:700;margin:8px 0 6px;color:var(--ink2)">${esc(n)}</div><div class="gallery">${ps.map(p =>
+          `<div class="ph" data-src="${esc(p.url)}" data-cap="${esc(fmtDate(p.date) + ' · ' + p.nickname + ' · ' + (p.cond_name || ''))}"><img src="${esc(p.url)}" loading="lazy" alt=""><div class="cap">${esc(p.cond_name || '')}</div></div>`).join('')}</div>`).join('');
+    }).join('') : '<p class="muted">사진이 없어요.</p>'}</div>`;
+  bindFilter(photosView);
+  $$('.ph').forEach(p => p.onclick = () => lightbox(p.dataset.src, p.dataset.cap));
+}
+
+/* ---------- 모둠 보고서 ---------- */
+const SECTIONS = [
+  ['1. 탐구 문제와 가설', [['question', '탐구 질문'], ['hypo', '가설']]],
+  ['2. 변인과 실험 방법', [['var_ind', '조작 변인'], ['var_ctrl', '통제 변인'], ['var_dep', '종속 변인'], ['method', '실험 방법']]],
+  ['3. 관찰 결과', [['obs', '날짜별 변화 정리'], ['obs_fig', '그래프 설명']]],
+  ['4. 통계 해석', [['stat_q1', '통계적으로 의미 있는 차이가 있었는가?'], ['stat_q2', '실제 생장에서도 의미 있는 차이인가?'], ['stat_q3', '이상값·불안정한 기록은?'], ['stat_q4', '통계만으로 설명할 수 없는 한계는?']]],
+  ['5. 결론과 다음 탐구', [['conclusion', '결론'], ['limits', '한계와 개선점'], ['next', '더 알아보고 싶은 것']]],
+];
+const KEYS = SECTIONS.flatMap(s => s[1].map(q => q[0]));
+let repSel = null;
+async function reportsView() {
+  const reps = await api('/api/t/reports');
+  if (!reps.length) return $('#view').innerHTML = empty('모둠이 없어요.');
+  const sel = reps.find(r => r.id === repSel);
+  const list = `<div class="card"><h2>모둠 보고서</h2><div class="sub">모둠을 누르면 보고서 전체를 볼 수 있어요.</div>
+    <div class="tbl-wrap"><table class="tbl"><tr><th>모둠</th><th>실험 계획</th><th>작성</th><th>상태</th><th></th></tr>
+    ${reps.map(r => { const n = KEYS.filter(k => (r.data[k] || '').trim()).length;
+      return `<tr><td><b>${esc(r.nickname)}</b><div class="small muted">${esc(r.className)}</div></td>
+        <td>${r.plan.locked_at ? '<span class="tag ok">잠김</span>' : '<span class="tag wait">작성 중</span>'}</td>
+        <td>${n}/${KEYS.length}칸</td><td>${r.submitted_at ? `<span class="tag ok">제출</span><div class="small muted">${esc(r.submitted_at.slice(5, 16))}</div>` : '<span class="tag wait">작성 중</span>'}</td>
+        <td><button class="btn sm" data-open="${r.id}">보기</button></td></tr>`; }).join('')}</table></div></div>`;
+  let detail = '';
+  if (sel) {
+    const p = sel.plan;
+    detail = `<div class="card"><div class="row"><h2 style="flex:1">${esc(sel.nickname)} 보고서</h2>
+        <button class="btn sm noprint" onclick="print()">인쇄 / PDF</button>
+        ${sel.submitted_at ? `<button class="btn sm noprint" data-reopen="${sel.id}">제출 취소(다시 쓰게)</button>` : ''}
+        ${p.locked_at ? `<button class="btn sm noprint danger" data-unlock="${sel.id}">계획 잠금 풀기</button>` : ''}</div>
+      <div class="sub">${esc(sel.className)} · ${sel.submitted_at ? '제출 ' + esc(sel.submitted_at) : '작성 중'}${sel.updated_at ? ' · 최근 저장 ' + esc(sel.updated_at) : ''}</div>
+      <div class="explain"><b>실험 계획</b>탐구 질문: ${esc(p.question || '–')}<br>독립변인: ${esc(p.variable)} — ${p.conditions.map(c => `${esc(c.name)} ${c.water ?? '–'}${esc(p.unit || '')}${c.isBase ? '(기준)' : ''}`).join(', ')} · 접시당 씨앗 ${p.seedsPerDish}개<br>
+        물 주기: 기본 ${p.waterRule?.base ?? '–'}mL · 추가 ${p.waterRule?.extra ?? '–'}mL · 주말 전 ${p.waterRule?.weekendExtra ?? '–'}mL ${esc(p.waterRule?.note || '')}<br>제외 기준: ${esc(p.exclude || '–')}</div></div>
+      ${SECTIONS.map(([t, qs]) => `<div class="card"><h2 style="margin-bottom:10px">${esc(t)}</h2>${qs.map(([k, q]) => `<div class="rq"><div class="q">${esc(q)}</div><div style="white-space:pre-wrap;background:var(--soft);border-radius:12px;padding:12px 14px;min-height:44px">${esc(sel.data[k] || '') || '<span class="muted">(비어 있음)</span>'}</div></div>`).join('')}</div>`).join('')}`;
+  }
+  $('#view').innerHTML = `<div class="noprint">${list}</div>${detail}`;
+  $$('[data-open]').forEach(b => b.onclick = () => { repSel = +b.dataset.open; reportsView(); setTimeout(() => $('#view .card:nth-of-type(1)')?.scrollIntoView, 0); });
+  $$('[data-reopen]').forEach(b => b.onclick = async () => { if (!confirm('제출을 취소하고 다시 고칠 수 있게 할까요?')) return; await api(`/api/t/reports/${b.dataset.reopen}/reopen`, { method: 'POST' }); reportsView(); });
+  $$('[data-unlock]').forEach(b => b.onclick = async () => { if (!confirm('실험 계획 잠금을 풀까요? 모둠이 계획을 다시 고칠 수 있어요.')) return; await api(`/api/t/plans/${b.dataset.unlock}/unlock`, { method: 'POST' }); await reload(); reportsView(); });
+}
+
+/* ---------- 학급·모둠 관리 ---------- */
+let lastPins = null;
+function manageView() {
+  $('#view').innerHTML = `
+  <div class="card"><h2>학급 만들기</h2><div class="sub">학생들이 로그인할 때 쓰는 학급 코드예요.</div>
+    <div class="grid2"><div><label class="f">학급 코드 <span class="hint">영문·숫자 4자 이상</span></label><input class="in" id="cc" placeholder="예: SSAK2027"></div>
+    <div><label class="f">학급 이름</label><input class="in" id="cn" placeholder="예: 율정중 싹틔움반"></div></div>
+    <button class="btn pri" id="mkC" style="margin-top:14px">학급 만들기</button></div>
+  ${OV.classes.map(c => { const gs = OV.groups.filter(g => g.class_id === c.id); return `
+  <div class="card"><div class="row"><h2 style="flex:1">${esc(c.name)} <span class="tag">${esc(c.code)}</span></h2><button class="btn sm danger" data-delc="${c.id}">학급 삭제</button></div>
+    <div class="sub">모둠 ${gs.length}개 · 모둠 하나가 로그인 하나예요(별명 = 모둠 이름).</div>
+    ${gs.length ? `<div class="tbl-wrap"><table class="tbl"><tr><th>별명</th><th>계획</th><th>기록</th><th>사진</th><th>마지막 기록</th><th></th></tr>
+      ${gs.map(g => `<tr><td><b>${esc(g.nickname)}</b></td><td>${g.plan.locked_at ? '<span class="tag ok">잠김</span>' : '<span class="tag wait">작성 중</span>'}</td><td>${g.records}</td><td>${g.photos}</td><td>${g.lastDate ? fmtDate(g.lastDate) : '–'}</td>
+        <td><button class="btn sm" data-pin="${g.id}">PIN 새로 만들기</button> <button class="btn sm danger" data-delg="${g.id}">삭제</button></td></tr>`).join('')}</table></div>` : ''}
+    <label class="f">모둠 추가 <span class="hint">한 줄에 하나씩</span></label>
+    <textarea class="in" data-gn="${c.id}" style="min-height:80px">${gs.length ? '' : Array.from({ length: 10 }, (_, i) => (i + 1) + '조').join('\n')}</textarea>
+    <button class="btn pri" data-mkg="${c.id}" style="margin-top:10px">모둠 만들고 PIN 받기</button></div>`; }).join('')}
+  ${lastPins ? `<div class="card slip-card"><div class="row noprint"><h2 style="flex:1">로그인 쪽지</h2><button class="btn pri sm" id="printSlips">쪽지 인쇄</button></div>
+    <div class="warn noprint" style="margin:10px 0">PIN은 지금 한 번만 보여요. 인쇄하거나 적어 두세요. 잊어버리면 「PIN 새로 만들기」로 다시 만들 수 있어요.</div>
+    <div class="slips">${lastPins.made.filter(m => m.pin).map((m, i) => `<div class="slip"><div><h4>싹·틔·움 탐구 · 로그인 쪽지</h4>
+      <div class="kv">주소 <b style="font-size:12.5px">${esc(BASE.replace(/^https?:\/\//, ''))}</b><br>학급 코드 <b>${esc(lastPins.code)}</b><br>별명 <b>${esc(m.nickname)}</b><br>PIN <b style="letter-spacing:3px">${m.pin}</b></div>
+      <div class="pv">개인정보(실명, 전화번호 등)를 입력하지 마세요.</div></div><div><div class="qrb" id="q${i}"></div><div class="pv">QR로 열면 학급 코드와 별명이 채워져요. PIN은 직접 입력!</div></div></div>`).join('')}</div>
+    ${lastPins.made.some(m => m.error) ? `<p class="small" style="color:#b42318">만들지 못한 별명: ${lastPins.made.filter(m => m.error).map(m => esc(m.nickname)).join(', ')} (같은 별명이 있어요)</p>` : ''}</div>` : ''}`;
+  $('#mkC').onclick = async () => { try { await api('/api/t/classes', { method: 'POST', body: { code: $('#cc').value, name: $('#cn').value } }); await reload(); manageView(); toast('학급을 만들었어요.'); } catch (e) { toast(e.message); } };
+  $$('[data-mkg]').forEach(b => b.onclick = async () => {
+    const names = $(`[data-gn="${b.dataset.mkg}"]`).value.split('\n').map(s => s.trim()).filter(Boolean);
+    if (!names.length) return toast('모둠 이름을 적어 주세요.');
+    try { lastPins = await api(`/api/t/classes/${b.dataset.mkg}/groups`, { method: 'POST', body: { nicknames: names } }); await reload(); manageView(); } catch (e) { toast(e.message); } });
+  $$('[data-pin]').forEach(b => b.onclick = async () => { if (!confirm('PIN을 새로 만들까요? 이전 PIN으로는 더 이상 들어올 수 없어요.')) return;
+    const r = await api(`/api/t/groups/${b.dataset.pin}/pin`, { method: 'POST' }); lastPins = { code: r.code, made: [{ nickname: r.nickname, pin: r.pin }] }; manageView(); });
+  $$('[data-delg]').forEach(b => b.onclick = async () => { if (!confirm('이 모둠과 기록·사진·보고서를 모두 지울까요? 되돌릴 수 없어요.')) return; await api('/api/t/groups/' + b.dataset.delg, { method: 'DELETE' }); await reload(); manageView(); });
+  $$('[data-delc]').forEach(b => b.onclick = async () => { if (!confirm('학급과 그 안의 모든 모둠·기록·사진·보고서를 지울까요? 되돌릴 수 없어요.')) return; await api('/api/t/classes/' + b.dataset.delc, { method: 'DELETE' }); await reload(); manageView(); });
+  if (lastPins) {
+    lastPins.made.filter(m => m.pin).forEach((m, i) => { try { new QRCode($('#q' + i), { text: `${BASE}?code=${encodeURIComponent(lastPins.code)}&nick=${encodeURIComponent(m.nickname)}`, width: 220, height: 220, colorDark: '#1b2440' }); } catch (e) {} });
+    $('#printSlips').onclick = () => { document.body.classList.add('printing-slips'); print(); document.body.classList.remove('printing-slips'); };
+  }
+}
+boot();
+</script>
+</body>
+</html>

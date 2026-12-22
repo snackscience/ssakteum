@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>싹·틔·움 탐구</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn sm" id="menuBtn">☰ 메뉴</button>
+  <a class="brand" href="#home"><span class="logo">싹</span>싹·틔·움 탐구</a>
+  <span class="sp"></span>
+  <span class="pill dot" id="who"></span>
+</header>
+<div class="drawer" id="drawer"><nav>
+  <a class="brand" href="#home" style="box-shadow:none;padding-left:0"><span class="logo">싹</span>싹·틔·움 탐구</a>
+  <div class="grp">탐구</div>
+  <a href="#home">처음 화면</a>
+  <a href="#plan">1. 실험 계획</a>
+  <a href="#records">2. 날짜별 관찰 기록</a>
+  <a href="#photos">3. 사진 모음</a>
+  <a href="#stats">4. 통계 분석</a>
+  <a href="#report">5. 보고서</a>
+  <div class="grp">계정</div>
+  <a href="#" id="logout">로그아웃</a>
+</nav></div>
+<main class="wrap" id="view"></main>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+let ME, PLAN, RECORDS = [], PHOTOS = [], REPORT = { data: {} };
+const condColor = i => COLORS[i % COLORS.length];
+const condIdx = id => PLAN.conditions.findIndex(c => c.id === id);
+
+$('#menuBtn').onclick = () => $('#drawer').classList.add('on');
+$('#drawer').onclick = e => { if (e.target.id === 'drawer' || e.target.tagName === 'A') $('#drawer').classList.remove('on'); };
+$('#logout').onclick = async e => { e.preventDefault(); await api('/api/logout', { method: 'POST' }); location.href = './'; };
+
+async function boot() {
+  ME = await api('/api/me'); if (ME.role !== 'student') return location.href = './';
+  $('#who').textContent = `${ME.group.className} · ${ME.group.nickname}`;
+  [PLAN, RECORDS, PHOTOS, REPORT] = await Promise.all([api('/api/plan'), api('/api/records'), api('/api/photos'), api('/api/report')]);
+  window.onhashchange = route; route();
+}
+function route() {
+  const r = (location.hash || '#home').slice(1).split('?')[0];
+  $$('#drawer nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + r));
+  ({ home, plan: planView, records: recordsView, photos: photosView, stats: statsView, report: reportView }[r] || home)();
+  scrollTo(0, 0);
+}
+
+/* ---------------- 처음 화면 ---------------- */
+function home() {
+  const days = new Set(RECORDS.map(r => r.date)).size;
+  const filled = REPORT_KEYS().filter(k => (REPORT.data[k] || '').trim()).length;
+  const steps = [
+    ['plan', '실험 계획', '독립변인 · 조건 · 물 주기 규칙 · 제외 기준', !!PLAN.locked_at],
+    ['records', '날짜별 관찰 기록', '준 물의 양 · 발아 수 · 뿌리 길이', days > 0],
+    ['photos', '사진 모음', '날짜·조건별 관찰 사진', PHOTOS.length > 0],
+    ['stats', '통계 분석', '평균 · 신뢰구간 · 일원분산분석 · 성장 그래프', false],
+    ['report', '보고서', '가설 · 결과 · 통계 해석 · 결론', !!REPORT.submitted_at],
+  ];
+  $('#view').innerHTML = `
+  <div class="card" style="margin-bottom:16px">
+    <div class="small muted" style="font-weight:700">─ 싹·틔·움 1단계 · 싹</div>
+    <h2 style="font-size:21px;margin:6px 0 4px">우리는 <b>무엇을 배우는가?</b></h2>
+    <p class="muted small" style="margin:6px 0 0">무씨가 싹 트는 과정을 <b style="color:var(--ink)">조건을 바꿔 가며 기르고</b>, <b style="color:var(--ink)">날마다 재고 찍어</b> 기록한 다음,
+      <b style="color:var(--ink)">통계와 그래프를 근거로</b> 물의 양이 발아와 생장에 어떤 영향을 주는지 설명하는 연구자가 되어 봅니다.</p>
+  </div>
+  <section class="hero-s">
+    <div class="eyebrow">─ 무씨 발아 탐구</div>
+    <h1>${esc(ME.group.nickname)}님,<br><b>오늘의 싹</b>을<br><b>기록</b>해 볼까요?</h1>
+    <div class="meta">${esc(ME.group.className)} · 관찰 ${days}일 · 사진 ${PHOTOS.length}장 · 보고서 ${filled}/${REPORT_KEYS().length}칸</div>
+    <div class="steps">${steps.map((s, i) => `
+      <a class="step ${s[3] ? 'done' : ''}" href="#${s[0]}"><span class="n">${s[3] ? '✓' : i + 1}</span>
+        <span><div class="t">${s[1]}</div><div class="d">${s[2]}</div></span><span class="go">→</span></a>`).join('')}</div>
+  </section>
+  ${PLAN.locked_at ? `<div class="card" style="margin-top:16px"><h2>오늘 물 주기</h2>${waterToday(todayKST())}</div>` : ''}`;
+}
+function waterToday(d) {
+  const w = PLAN.waterRule || {}; const fri = new Date(d + 'T00:00:00').getDay() === 5;
+  const rows = PLAN.conditions.map((c, i) => `<tr><td class="l"><span class="tag" style="color:${condColor(i)}">●</span> ${esc(c.name)} ${c.isBase ? '<span class="tag base">기준</span>' : ''}</td><td>${c.water ?? '–'} ${esc(PLAN.unit || '')}</td></tr>`).join('');
+  return `<div class="tbl-wrap"><table class="tbl"><tr><th>조건</th><th>계획한 물의 양</th></tr>${rows}</table></div>
+    <div class="${fri ? 'warn' : 'note'}" style="margin-top:10px">${fri ? '🗓️ 오늘은 금요일이에요. 주말 동안 마르지 않게 ' : ''}
+      기본 ${w.base ?? '–'}mL${w.extra != null ? ` · 마르면 추가 ${w.extra}mL` : ''}${w.weekendExtra != null ? ` · 주말 전 추가 ${w.weekendExtra}mL` : ''}${w.note ? ` · ${esc(w.note)}` : ''}</div>`;
+}
+
+/* ---------------- 1. 실험 계획 ---------------- */
+function planView() {
+  const L = !!PLAN.locked_at, dis = L ? 'disabled' : '';
+  const w = PLAN.waterRule || {};
+  $('#view').innerHTML = `
+  <div class="card">
+    <h2>${esc(ME.group.nickname)} 실험 계획 ${L ? '<span class="tag ok">잠김</span>' : ''}</h2>
+    <div class="sub">실험을 시작하기 전에 모둠이 함께 정해요. 계획을 <b>잠가야</b> 관찰 기록을 입력할 수 있어요. 잠근 뒤에는 고칠 수 없어요.</div>
+    <label class="f">탐구 질문</label><textarea class="in" id="p_q" ${dis} placeholder="예: 물의 양에 따라 무씨의 발아율과 뿌리 길이는 어떻게 달라질까?">${esc(PLAN.question)}</textarea>
+    <div class="grid2">
+      <div><label class="f">독립변인 이름</label><input class="in" id="p_var" ${dis} value="${esc(PLAN.variable)}" placeholder="예: 물의 양"></div>
+      <div><label class="f">단위</label><input class="in" id="p_unit" ${dis} value="${esc(PLAN.unit)}" placeholder="예: mL"></div>
+    </div>
+    <label class="f">조건(수준) <span class="hint">2~5개 · 물의 양은 직접 입력 · 하나는 기준 조건으로 고르기</span></label>
+    <div id="conds"></div>
+    ${L ? '' : '<button class="btn sm" id="addCond">+ 조건 추가</button>'}
+    <div class="help">기준 조건(보통으로 물 주기)은 모든 모둠의 데이터를 선생님이 한데 모아 비교하는 데 쓰여요.</div>
+    <label class="f">접시 하나에 놓는 씨앗 수</label><input class="in" id="p_seeds" type="number" min="1" ${dis} value="${PLAN.seedsPerDish}" style="max-width:160px">
+  </div>
+  <div class="card">
+    <h2>물 주기 규칙</h2>
+    <div class="sub">모든 양은 직접 입력해요. 기록할 때 실제로 준 양을 날마다 따로 적어요.</div>
+    <div class="grid3">
+      <div><label class="f">기본으로 주는 양 (mL)</label><input class="in" id="w_base" type="number" step="0.1" ${dis} value="${w.base ?? ''}"></div>
+      <div><label class="f">마르면 추가하는 양 (mL)</label><input class="in" id="w_extra" type="number" step="0.1" ${dis} value="${w.extra ?? ''}"></div>
+      <div><label class="f">주말 전(금) 추가 양 (mL)</label><input class="in" id="w_wk" type="number" step="0.1" ${dis} value="${w.weekendExtra ?? ''}"></div>
+    </div>
+    <label class="f">물 주기 메모</label><input class="in" id="w_note" ${dis} value="${esc(w.note || '')}" placeholder="예: 매일 아침 8:30, 주사기로 바닥지 가장자리에 천천히">
+  </div>
+  <div class="card">
+    <h2>통제 변인과 제외 기준</h2>
+    <label class="f">같게 할 조건 (통제 변인)</label><textarea class="in" id="p_ctrl" ${dis}>${esc(PLAN.controls)}</textarea>
+    <label class="f">분석에서 뺄 데이터 기준 <span class="hint">(실험 전에 정해야 잠글 수 있어요)</span></label><textarea class="in" id="p_ex" ${dis}>${esc(PLAN.exclude)}</textarea>
+    ${L ? `<p class="muted small" style="margin-top:14px">잠근 시각: ${esc(PLAN.locked_at)} · 고쳐야 하면 선생님께 말씀드려요.</p>` : `
+    <div class="row" style="margin-top:18px"><button class="btn" id="saveP">계획 저장</button><button class="btn pri" id="lockP">🔒 계획 잠그기</button></div>`}
+  </div>`;
+  const draw = () => {
+    $('#conds').innerHTML = PLAN.conditions.map((c, i) => `
+      <div class="cond" data-i="${i}">
+        <input class="in cn" ${dis} value="${esc(c.name)}" placeholder="${i + 1}번째 조건 이름">
+        <input class="in cw" ${dis} type="number" step="0.1" value="${c.water ?? ''}" placeholder="물 (${esc(PLAN.unit || 'mL')})">
+        <label class="base-r"><input type="radio" name="base" ${dis} ${c.isBase ? 'checked' : ''}> 기준</label>
+        ${L ? '<span></span>' : `<button class="xbtn" title="빼기">−</button>`}
+      </div>`).join('');
+    $$('#conds .cond').forEach(el => {
+      const i = +el.dataset.i;
+      $('.cn', el).oninput = e => PLAN.conditions[i].name = e.target.value;
+      $('.cw', el).oninput = e => PLAN.conditions[i].water = e.target.value === '' ? null : +e.target.value;
+      $('input[type=radio]', el).onchange = () => PLAN.conditions.forEach((c, j) => c.isBase = j === i);
+      const x = $('.xbtn', el); if (x) x.onclick = () => { if (PLAN.conditions.length <= 2) return toast('조건은 2개 이상이어야 해요.'); PLAN.conditions.splice(i, 1); draw(); };
+    });
+  };
+  draw();
+  if (L) return;
+  $('#addCond').onclick = () => { if (PLAN.conditions.length >= 5) return toast('조건은 5개까지예요.');
+    const ids = PLAN.conditions.map(c => +c.id.slice(1) || 0); PLAN.conditions.push({ id: 'c' + (Math.max(0, ...ids) + 1), name: '', water: null, isBase: false }); draw(); };
+  const collect = () => ({ ...PLAN, question: $('#p_q').value, variable: $('#p_var').value, unit: $('#p_unit').value, seedsPerDish: $('#p_seeds').value,
+    controls: $('#p_ctrl').value, exclude: $('#p_ex').value,
+    waterRule: { base: $('#w_base').value, extra: $('#w_extra').value, weekendExtra: $('#w_wk').value, note: $('#w_note').value } });
+  $('#saveP').onclick = async () => { try { PLAN = await api('/api/plan', { method: 'PUT', body: collect() }); toast('계획을 저장했어요.'); } catch (e) { toast(e.message); } };
+  $('#lockP').onclick = async () => {
+    try { PLAN = await api('/api/plan', { method: 'PUT', body: collect() }); } catch (e) { return toast(e.message); }
+    if (!confirm('계획을 잠글까요? 잠근 뒤에는 고칠 수 없어요.')) return;
+    try { PLAN = await api('/api/plan/lock', { method: 'POST' }); toast('계획을 잠갔어요. 이제 관찰 기록을 시작해요!'); planView(); } catch (e) { toast(e.message); }
+  };
+}
+
+/* ---------------- 2. 날짜별 관찰 기록 ---------------- */
+function recordsView() {
+  if (!PLAN.locked_at) { $('#view').innerHTML = `<div class="card"><h2>관찰 기록</h2><div class="warn" style="margin-top:10px">실험 계획을 먼저 잠가야 기록할 수 있어요.</div><p><a class="btn pri" href="#plan">실험 계획으로 가기</a></p></div>`; return; }
+  const date = new URLSearchParams(location.hash.split('?')[1] || '').get('d') || todayKST();
+  const byCond = id => RECORDS.find(r => r.date === date && r.cond_id === id);
+  $('#view').innerHTML = `
+  <div class="card">
+    <h2>날짜별 관찰 기록</h2>
+    <div class="sub">날짜를 고르고 조건(접시)마다 오늘 본 것을 적어요. 같은 날짜를 다시 저장하면 고쳐져요.</div>
+    <div class="row"><input class="in" type="date" id="dpick" value="${date}" style="max-width:200px"><span class="muted">${wday(date)}요일</span>
+      <span class="sp" style="flex:1"></span><button class="btn sm" id="prevD">← 전날</button><button class="btn sm" id="nextD">다음날 →</button></div>
+    <div style="margin-top:12px">${waterToday(date)}</div>
+  </div>
+  <div class="card"><div id="recs"></div></div>
+  <div class="card"><h2>지금까지의 기록</h2><div class="sub">칸을 누르면 그 날짜로 가요.</div><div id="hist"></div></div>`;
+  $('#dpick').onchange = e => location.hash = 'records?d=' + e.target.value;
+  const shift = n => { const t = new Date(date + 'T00:00:00'); t.setDate(t.getDate() + n); location.hash = 'records?d=' + t.toISOString().slice(0, 10); };
+  $('#prevD').onclick = () => shift(-1); $('#nextD').onclick = () => shift(1);
+
+  $('#recs').innerHTML = PLAN.conditions.map((c, i) => {
+    const r = byCond(c.id) || {}; const seeds = r.seeds ?? PLAN.seedsPerDish; const L = r.lengths || [];
+    const water = r.water_ml ?? '';
+    const pics = PHOTOS.filter(p => p.date === date && p.cond_id === c.id);
+    return `<div class="rec" data-c="${c.id}">
+      <div class="rec-h"><span class="sw" style="background:${condColor(i)}"></span><b>${esc(c.name)}</b>
+        ${c.isBase ? '<span class="tag base">기준 조건</span>' : ''}<span class="muted small">계획 ${c.water ?? '–'}${esc(PLAN.unit || '')}</span>
+        ${r.id ? '<span class="tag ok" style="margin-left:auto">저장됨</span>' : '<span class="tag wait" style="margin-left:auto">아직 안 씀</span>'}</div>
+      <div class="grid3">
+        <div><label class="f">오늘 준 물 (mL)</label><input class="in r_w" type="number" step="0.1" value="${water}" placeholder="직접 입력"></div>
+        <div><label class="f">놓은 씨앗 수</label><input class="in r_s" type="number" min="0" value="${seeds}"></div>
+        <div><label class="f">싹 튼 씨앗 수</label><input class="in r_g" type="number" min="0" value="${r.germinated ?? ''}"></div>
+      </div>
+      <label class="f">뿌리 길이 (cm) <span class="hint">싹 튼 씨앗마다 하나씩 · 0.1cm(1mm) 단위로 · 실로 재서 자로 읽기</span></label>
+      <div class="lens">${(L.length ? L : ['', '', '']).map(v => `<input class="in len" type="number" step="0.1" min="0" inputmode="decimal" placeholder="0.0" value="${v}">`).join('')}
+        <button class="btn sm addLen">+ 칸</button></div>
+      <label class="f">관찰 메모</label><input class="in r_m" value="${esc(r.memo || '')}" placeholder="예: 뿌리털이 보이기 시작함, 떡잎이 벌어짐">
+      <div class="row" style="margin-top:10px">
+        <label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="r_x" ${r.excluded ? 'checked' : ''}> 제외 기준에 해당 (분석에서 빼기)</label>
+        <span style="flex:1"></span>
+        <label class="btn sm">📷 사진 올리기<input type="file" accept="image/*" class="r_ph" hidden multiple></label>
+        <button class="btn pri sm r_save">저장</button>
+      </div>
+      ${pics.length ? `<div class="gallery" style="margin-top:10px;grid-template-columns:repeat(auto-fill,minmax(100px,1fr))">${pics.map(p => `<div class="ph" data-src="${esc(p.url)}"><img src="${esc(p.url)}" loading="lazy" alt=""></div>`).join('')}</div>` : ''}
+    </div>`;
+  }).join('');
+
+  $$('#recs .rec').forEach(el => {
+    const cid = el.dataset.c;
+    $('.addLen', el).onclick = () => { const i = document.createElement('input'); i.className = 'in len'; i.type = 'number'; i.step = '0.1'; i.min = '0'; $('.addLen', el).before(i); i.focus(); };
+    $('.r_save', el).onclick = async () => {
+      const body = { date, cond_id: cid, water_ml: $('.r_w', el).value, seeds: $('.r_s', el).value, germinated: $('.r_g', el).value,
+        lengths: $$('.len', el).map(i => i.value).filter(v => v !== ''), memo: $('.r_m', el).value, excluded: $('.r_x', el).checked };
+      if (body.germinated !== '' && body.seeds !== '' && +body.germinated > +body.seeds) return toast('싹 튼 씨앗 수가 놓은 씨앗 수보다 많아요.');
+      try { const r = await api('/api/records', { method: 'PUT', body }); RECORDS = RECORDS.filter(x => x.id !== r.id).concat(r); toast('저장했어요.'); recordsView(); }
+      catch (e) { toast(e.message); }
+    };
+    $('.r_ph', el).onchange = async e => {
+      for (const f of e.target.files) {
+        toast('사진 올리는 중…');
+        try { PHOTOS.unshift(await api('/api/photos', { method: 'POST', body: { data: await toDataURL(await shrinkImage(f)), date, cond_id: cid } })); } catch (er) { toast(er.message); }
+      }
+      toast('사진을 올렸어요.'); recordsView();
+    };
+    $$('.ph', el).forEach(p => p.onclick = () => lightbox(p.dataset.src, ''));
+  });
+
+  // 지난 기록 표
+  const dates = [...new Set(RECORDS.map(r => r.date))].sort();
+  if (!dates.length) { $('#hist').innerHTML = '<p class="muted small">아직 기록이 없어요.</p>'; return; }
+  $('#hist').innerHTML = `<div class="tbl-wrap"><table class="tbl"><tr><th>날짜</th>${PLAN.conditions.map(c => `<th>${esc(c.name)}<br><span class="small muted">물 · 발아율 · 평균 뿌리</span></th>`).join('')}</tr>
+    ${dates.map(d => `<tr style="cursor:pointer" onclick="location.hash='records?d=${d}'"><td>${fmtDate(d)}</td>${PLAN.conditions.map(c => {
+      const r = RECORDS.find(x => x.date === d && x.cond_id === c.id); if (!r) return '<td class="muted">–</td>';
+      const s = recStats(r); return `<td>${r.excluded ? '<span class="tag ex">제외</span> ' : ''}${r.water_ml ?? '–'}mL · ${fx(s.rate, 0)}% · ${fx(s.mean, 1)}cm</td>`; }).join('')}</tr>`).join('')}
+  </table></div>`;
+}
+
+/* ---------------- 3. 사진 모음 ---------------- */
+let photoF = { dates: new Set(), conds: new Set() };
+function photosView() {
+  const dates = [...new Set(PHOTOS.map(p => p.date))].sort();
+  const list = PHOTOS.filter(p => (!photoF.dates.size || photoF.dates.has(p.date)) && (!photoF.conds.size || photoF.conds.has(p.cond_id)));
+  const byDate = {}; list.forEach(p => (byDate[p.date] ||= []).push(p));
+  $('#view').innerHTML = `<div class="card"><h2>사진 모음</h2><div class="sub">우리 모둠 사진만 보여요. 사진은 관찰 기록 화면에서 올려요.</div>
+    <div class="filter"><b>날짜</b><div class="chips" id="fd"><button class="chip ${!photoF.dates.size ? 'on' : ''}" data-v="">전체</button>${dates.map(d => `<button class="chip ${photoF.dates.has(d) ? 'on' : ''}" data-v="${d}">${fmtDate(d)}</button>`).join('')}</div>
+      <b>조건</b><div class="chips" id="fc"><button class="chip ${!photoF.conds.size ? 'on' : ''}" data-v="">전체</button>${PLAN.conditions.map(c => `<button class="chip ${photoF.conds.has(c.id) ? 'on' : ''}" data-v="${c.id}">${esc(c.name)}</button>`).join('')}</div></div>
+    ${list.length ? Object.keys(byDate).sort().reverse().map(d => `<div class="day-h">${fmtDate(d)} <span class="muted small">${byDate[d].length}장</span></div>
+      <div class="gallery">${byDate[d].map(p => `<div class="ph" data-src="${esc(p.url)}" data-cap="${esc(fmtDate(p.date) + ' · ' + (p.cond_name || ''))}"><img src="${esc(p.url)}" loading="lazy" alt="">
+        <div class="cap">${esc(p.cond_name || '')}</div><button class="del" data-id="${p.id}">삭제</button></div>`).join('')}</div>`).join('') : '<p class="muted">사진이 없어요.</p>'}</div>`;
+  const tog = (set, v) => { if (!v) set.clear(); else set.has(v) ? set.delete(v) : set.add(v); photosView(); };
+  $$('#fd .chip').forEach(b => b.onclick = () => tog(photoF.dates, b.dataset.v));
+  $$('#fc .chip').forEach(b => b.onclick = () => tog(photoF.conds, b.dataset.v));
+  $$('.ph').forEach(p => p.onclick = e => { if (e.target.classList.contains('del')) return; lightbox(p.dataset.src, p.dataset.cap); });
+  $$('.del').forEach(b => b.onclick = async () => { if (!confirm('이 사진을 지울까요?')) return; await api('/api/photos/' + b.dataset.id, { method: 'DELETE' }); PHOTOS = PHOTOS.filter(p => p.id != b.dataset.id); photosView(); });
+}
+
+/* ---------------- 4. 통계 분석 ---------------- */
+let statTab = 'growth', statMeasure = 'len', statDate = null;
+function statsView() {
+  const recs = RECORDS.filter(r => !r.excluded);
+  const dates = [...new Set(recs.map(r => r.date))].sort();
+  if (!statDate || !dates.includes(statDate)) statDate = dates[dates.length - 1];
+  const mLabel = statMeasure === 'len' ? '뿌리 길이 (cm)' : '발아율 (%)';
+  let body = '';
+  if (!dates.length) body = '<p class="muted">분석할 기록이 아직 없어요.</p>';
+  else if (statTab === 'growth') {
+    const series = PLAN.conditions.map((c, i) => {
+      const ys = [], errs = [];
+      dates.forEach(d => { const r = recs.find(x => x.date === d && x.cond_id === c.id); const s = r ? recStats(r) : null;
+        if (statMeasure === 'len') { ys.push(s?.mean ?? null); errs.push(s && s.n > 1 ? S.tcrit(s.n - 1) * S.se(r.lengths) : null); }
+        else { ys.push(s?.rate ?? null); errs.push(null); } });
+      return { name: c.name + (c.isBase ? ' (기준)' : ''), color: condColor(i), ys, errs };
+    });
+    body = lineChart({ xs: dates.map(fmtDate), series, yLabel: statMeasure === 'len' ? '평균 뿌리 길이 (cm)' : '발아율 (%)', fine: statMeasure === 'len' ? 0.1 : 0 }) +
+      `<div class="explain"><b>숫자 읽는 법</b>점은 그날의 평균(뿌리 길이) 또는 발아율이에요. 세로 막대는 평균의 95% 신뢰구간으로, 막대가 짧을수록 평균을 정확히 알았다는 뜻이에요.</div>
+       <div class="explain"><b>직접 확인해 보세요</b><ul><li>조건마다 선이 언제부터 벌어지기 시작하나요?</li><li>기준 조건과 비교해 가장 크게 달라진 날은 언제인가요?</li><li>물을 더 준 날(주말 전 등) 다음에 변화가 있었나요?</li></ul></div>`;
+  } else {
+    const groups = PLAN.conditions.map((c, i) => { const r = recs.find(x => x.date === statDate && x.cond_id === c.id);
+      const values = !r ? [] : statMeasure === 'len' ? r.lengths : (r.seeds ? [100 * (r.germinated || 0) / r.seeds] : []);
+      return { name: c.name, color: condColor(i), values, r }; });
+    const rows = groups.map(g => { const n = g.values.length, m = S.mean(g.values), sd = S.sd(g.values), ci = n > 1 ? S.ci(g.values) : [NaN, NaN];
+      return `<tr><td>${esc(g.name)}</td><td>${n}</td><td>${fx(m)}</td><td>${fx(sd)}</td><td>${n > 1 ? fx(ci[0]) + ' ~ ' + fx(ci[1]) : '–'}</td></tr>`; }).join('');
+    const A = statMeasure === 'len' ? S.anova(groups.map(g => g.values)) : null;
+    body = `<div class="row" style="margin-bottom:10px"><b class="small">비교할 날짜</b><select class="in" id="sd" style="max-width:220px">${dates.map(d => `<option ${d === statDate ? 'selected' : ''} value="${d}">${fmtDate(d)}</option>`).join('')}</select></div>
+      <div class="tbl-wrap"><table class="tbl"><tr><th>조건</th><th>n</th><th>평균</th><th>SD</th><th>95% 신뢰구간</th></tr>${rows}</table></div>
+      ${statMeasure === 'len' ? dotPlot({ groups, yLabel: mLabel, fine: 0.1 }) : ''}
+      ${A ? `<div class="stats" style="margin-top:12px"><div class="stat"><div class="k">F(${A.d1}, ${A.d2})</div><div class="v">${fx(A.F, 3)}</div></div>
+        <div class="stat"><div class="k">p</div><div class="v" style="font-size:17px">${S.pText(A.p)}</div></div>
+        <div class="stat"><div class="k">η² (효과크기)</div><div class="v">${fx(A.eta2, 3)}</div></div></div>
+        <div class="explain"><b>숫자 읽는 법</b>p는 “조건 사이에 실제 차이가 없다고 가정했을 때, 이 정도 차이가 우연히 나올 가능성”이에요. p만으로 차이가 크다거나 중요하다고 말할 수는 없어요.<br>
+        η²는 뿌리 길이의 전체 흩어짐 중 조건 차이로 설명되는 비율(약 ${fx(A.eta2 * 100, 1)}%)이에요.</div>` : statMeasure === 'len' ? '<div class="explain">일원분산분석은 두 조건 이상에 뿌리 길이가 여러 개씩 있어야 계산돼요.</div>' : '<div class="explain">발아율은 접시마다 하나의 값이라 날짜별 비교표로 확인해요. 여러 모둠의 발아율 비교는 선생님 화면에서 볼 수 있어요.</div>'}
+      <div class="explain"><b>직접 확인해 보세요</b><ul><li>그림에서 조건마다 점(실제 측정값)이 서로 얼마나 겹치는지 먼저 눈으로 확인해 보세요.</li><li>평균 차이가 실제 생장에서 의미 있을 만큼인지 단위(cm)를 붙여 생각해 보세요.</li><li>SD가 큰 조건은 기록과 사진을 다시 보며 이유를 찾아보세요.</li></ul></div>`;
+  }
+  $('#view').innerHTML = `<div class="card"><h2>통계 분석</h2><div class="sub">계산 결과는 숫자와 그림만 보여 줍니다. 무엇을 뜻하는지 결론은 여러분이 직접 정해서 아래 해석 질문에 쓰세요. 제외 표시한 기록은 빠져요.</div>
+    <label class="f">분석할 측정값(y)</label><select class="in" id="sm" style="max-width:280px"><option value="len" ${statMeasure === 'len' ? 'selected' : ''}>뿌리 길이 (cm)</option><option value="rate" ${statMeasure === 'rate' ? 'selected' : ''}>발아율 (%)</option></select>
+    <div class="tabs" style="margin-top:14px"><button class="tab ${statTab === 'growth' ? 'on' : ''}" data-t="growth">날짜별 변화</button><button class="tab ${statTab === 'day' ? 'on' : ''}" data-t="day">한 날짜 조건 비교 (기술통계 · 일원분산분석)</button></div>
+    ${body}</div>
+    <div class="card"><h2>통계 해석 질문</h2><div class="sub">보고서에 함께 저장돼요. 숫자를 근거로 직접 적어 보세요.</div>${STAT_QS.map(q => qBox(q)).join('')}</div>`;
+  $('#sm').onchange = e => { statMeasure = e.target.value; statsView(); };
+  $$('.tab').forEach(b => b.onclick = () => { statTab = b.dataset.t; statsView(); });
+  const sd = $('#sd'); if (sd) sd.onchange = e => { statDate = e.target.value; statsView(); };
+  bindReportInputs();
+}
+
+/* ---------------- 5. 보고서 ---------------- */
+const STAT_QS = [
+  ['stat_q1', '조건 사이에 통계적으로 의미 있는 차이가 있었는가?', 'p값, 효과크기, 그림의 점이 겹치는 정도를 함께 근거로 써요.'],
+  ['stat_q2', '실제 생장에서도 의미 있는 차이인가?', '평균 차이를 cm·% 단위로 말해 보세요.'],
+  ['stat_q3', '이상값·불안정한 기록은 없었는가?', '제외한 기록과 그 이유, SD가 큰 조건을 살펴봐요.'],
+  ['stat_q4', '통계만으로 설명할 수 없는 한계는?', '측정 방법, 씨앗 수, 온도·빛 같은 다른 요인을 생각해 봐요.'],
+];
+const REPORT_SECTIONS = [
+  ['1. 탐구 문제와 가설', [['question', '탐구 질문', '실험 계획의 질문을 다듬어 적어요.'], ['hypo', '가설', '“~하면 ~할 것이다, 왜냐하면 ~”']]],
+  ['2. 변인과 실험 방법', [['var_ind', '조작 변인'], ['var_ctrl', '통제 변인'], ['var_dep', '종속 변인'], ['method', '실험 방법', '준비물, 물 주기 방법, 측정 방법(실과 자)을 순서대로']]],
+  ['3. 관찰 결과', [['obs', '날짜별 변화 정리', '관찰 기록과 사진을 바탕으로 조건마다 어떻게 달라졌는지'], ['obs_fig', '그래프 설명', '통계 분석의 그래프에서 읽은 것']]],
+  ['4. 통계 해석', STAT_QS],
+  ['5. 결론과 다음 탐구', [['conclusion', '결론', '가설이 맞았는지 데이터를 근거로'], ['limits', '한계와 개선점'], ['next', '더 알아보고 싶은 것', '2단계 「틔」(멘델 완두)로 이어질 질문']]],
+];
+const REPORT_KEYS = () => REPORT_SECTIONS.flatMap(s => s[1].map(q => q[0]));
+const qBox = ([k, q, g]) => `<div class="rq"><div class="q">${esc(q)}</div>${g ? `<div class="g">${esc(g)}</div>` : ''}<textarea class="in rin" data-k="${k}" ${REPORT.submitted_at ? 'disabled' : ''}>${esc(REPORT.data[k] || '')}</textarea></div>`;
+let saveT;
+function bindReportInputs() {
+  $$('.rin').forEach(t => t.oninput = () => { REPORT.data[t.dataset.k] = t.value; clearTimeout(saveT);
+    saveT = setTimeout(async () => { try { await api('/api/report', { method: 'PUT', body: { data: REPORT.data } }); const p = $('#saved'); if (p) p.textContent = '저장됨 ' + new Date().toTimeString().slice(0, 5); updProg(); } catch (e) { toast(e.message); } }, 700); });
+}
+function updProg() { const n = REPORT_KEYS().filter(k => (REPORT.data[k] || '').trim()).length, T = REPORT_KEYS().length; const b = $('#prog'); if (b) { b.style.width = (100 * n / T) + '%'; $('#progT').textContent = `${Math.round(100 * n / T)}% (${n}/${T}칸)`; } }
+function reportView() {
+  const sub = REPORT.submitted_at;
+  $('#view').innerHTML = `<div class="card noprint"><div class="row"><h2 style="flex:1">보고서 ${sub ? '<span class="tag ok">제출함</span>' : '<span class="tag wait">작성 중</span>'}</h2>
+      <button class="btn sm" onclick="print()">인쇄 / PDF</button>${sub ? '' : '<button class="btn pri sm" id="submitR">제출하기</button>'}</div>
+    <div class="row small muted" style="margin-top:8px"><span id="progT"></span><span id="saved">${REPORT.updated_at ? '저장됨' : ''}</span></div><div class="progress" style="margin-top:6px"><i id="prog"></i></div>
+    ${sub ? `<div class="note" style="margin-top:12px">${esc(sub)}에 제출했어요. 고쳐야 하면 선생님께 말씀드려요.</div>` : '<div class="help">쓰는 대로 자동 저장돼요.</div>'}</div>
+    <div class="card"><h2>${esc(ME.group.nickname)} · 무씨 발아 탐구 보고서</h2><div class="sub">${esc(ME.group.className)} · 독립변인: ${esc(PLAN.variable)} (${PLAN.conditions.map(c => esc(c.name) + ' ' + (c.water ?? '–') + esc(PLAN.unit || '')).join(', ')})</div></div>
+    ${REPORT_SECTIONS.map(([t, qs]) => `<div class="card"><h2 style="margin-bottom:12px">${esc(t)}</h2>${qs.map(qBox).join('')}</div>`).join('')}`;
+  bindReportInputs(); updProg();
+  const s = $('#submitR'); if (s) s.onclick = async () => { if (!confirm('제출할까요? 제출하면 고칠 수 없어요.')) return; await api('/api/report/submit', { method: 'POST' }); REPORT = await api('/api/report'); toast('제출했어요.'); reportView(); };
+}
+boot();
+</script>
+</body>
+</html>

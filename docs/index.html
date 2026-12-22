@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>로그인 · 싹·틔·움 탐구</title>
+<link rel="stylesheet" href="app.css">
+<style>
+  body{background:#eef0f5}
+  .login{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);min-height:100vh}
+  .side{background:var(--hero);color:#fff;padding:28px 40px 40px;border-radius:0 40px 40px 0;position:relative;overflow:hidden}
+  .side::after{content:"";position:absolute;right:-120px;top:-120px;width:340px;height:340px;border-radius:50%;background:rgba(255,255,255,.08)}
+  .side .brand{color:var(--ink)}
+  .eyebrow{display:flex;align-items:center;gap:10px;margin:40px 0 10px;font-size:13px;font-weight:600;opacity:.85}
+  .eyebrow::before{content:"";width:28px;height:1px;background:#fff;opacity:.7}
+  .side h1{font-size:40px;line-height:1.28;font-weight:500;letter-spacing:-.03em}
+  .side h1 b{font-weight:800}
+  .side .lead{opacity:.85;margin:12px 0 26px;font-size:14.5px}
+  .side-cards{display:grid;grid-template-columns:200px 1fr;gap:16px;align-items:start;max-width:620px}
+  .qr{background:#fff;color:var(--ink);border-radius:20px;padding:16px;text-align:center}
+  .qr #qr{width:150px;height:150px;margin:0 auto}
+  .qr #qr img,.qr #qr canvas{width:150px!important;height:150px!important}
+  .qr b{display:block;margin-top:10px;font-size:14px}
+  .qr .small{color:var(--muted);font-size:12px}
+  .qr .url{color:var(--pri);font-weight:700;font-size:12px;word-break:break-all;margin-top:4px}
+  .demo{background:var(--navy);border-radius:20px;padding:14px 16px;color:#c9d3f0}
+  .demo .h{display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;color:#fff}
+  .demo .h span:last-child{background:rgba(255,255,255,.12);padding:2px 8px;border-radius:6px;font-size:11px}
+  .demo svg{width:100%;height:auto;margin:6px 0}
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .tiles div{background:rgba(255,255,255,.07);border-radius:12px;padding:8px 10px;font-size:11.5px}
+  .tiles b{display:block;color:#fff;font-size:17px}
+  .main{display:flex;align-items:center;justify-content:center;padding:40px 24px}
+  .box{width:100%;max-width:420px}
+  .box h2{font-size:26px;margin-bottom:6px}
+  .box .sub{color:var(--muted);font-size:14px;margin-bottom:16px}
+  .lcard{background:#fff;border-radius:22px;box-shadow:var(--shadow);padding:8px 22px 24px}
+  .privacy{text-align:center;color:var(--muted);font-size:12.5px;margin-top:14px}
+  .err{color:#b42318;font-size:13.5px;margin-top:10px;min-height:20px}
+  @media(max-width:880px){
+    .login{grid-template-columns:1fr}
+    .side{border-radius:0 0 32px 32px;padding:20px 22px 26px}
+    .side h1{font-size:30px}.eyebrow{margin-top:22px}
+    .side-cards{grid-template-columns:1fr}.qr{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="login">
+  <section class="side">
+    <span class="brand"><span class="logo">싹</span>싹·틔·움 탐구</span>
+    <div class="eyebrow">3단계 생명과학 탐구 프로젝트</div>
+    <h1>씨앗 한 알로<br><b>생명의 규칙</b>을<br><b>데이터</b>로 탐구합니다.</h1>
+    <p class="lead">조건을 정해 키우고, 날마다 재고 찍고, 통계로 비교해 결론을 씁니다.</p>
+    <div class="side-cards">
+      <div class="qr">
+        <div id="qr"></div>
+        <b>휴대폰으로 들어오기</b>
+        <div class="small">카메라로 찍으면 이 화면이 열려요</div>
+        <div class="url" id="qrUrl"></div>
+      </div>
+      <div class="demo">
+        <div class="h"><span>날짜별 관찰 · 평균 뿌리 길이</span><span>예시</span></div>
+        <svg viewBox="0 0 300 150" aria-label="예시 그래프">
+          <g stroke="rgba(255,255,255,.08)"><line x1="26" x2="292" y1="20" y2="20"/><line x1="26" x2="292" y1="60" y2="60"/><line x1="26" x2="292" y1="100" y2="100"/><line x1="26" x2="292" y1="130" y2="130"/></g>
+          <g fill="#8592b8" font-size="9"><text x="20" y="23" text-anchor="end">1.2</text><text x="20" y="63" text-anchor="end">0.8</text><text x="20" y="103" text-anchor="end">0.4</text><text x="20" y="133" text-anchor="end">0</text>
+          <text x="30" y="146">1일</text><text x="96" y="146">3일</text><text x="162" y="146">5일</text><text x="228" y="146">7일</text></g>
+          <polyline fill="none" stroke="#ffd75e" stroke-width="2.4" points="34,130 67,118 100,96 133,74 166,56 199,42 232,34 265,28"/>
+          <polyline fill="none" stroke="#6ee7b7" stroke-width="2.4" points="34,130 67,124 100,110 133,96 166,84 199,74 232,66 265,60"/>
+          <polyline fill="none" stroke="#FF7B5C" stroke-width="2.4" stroke-dasharray="5 4" points="34,130 67,128 100,122 133,116 166,110 199,106 232,102 265,100"/>
+          <g fill="#0f1b3d" stroke-width="2"><circle cx="265" cy="28" r="3.5" stroke="#ffd75e"/><circle cx="265" cy="60" r="3.5" stroke="#6ee7b7"/><circle cx="265" cy="100" r="3.5" stroke="#FF7B5C"/></g>
+        </svg>
+        <div class="tiles"><div>발아율<b>92%</b></div><div>평균 뿌리<b>1.1 cm</b></div><div>관찰<b>7일</b></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="main">
+    <div class="box">
+      <h2>로그인</h2>
+      <div class="sub">학생은 선생님께 받은 학급 코드와 별명, PIN으로 들어옵니다.</div>
+      <div class="tabs" style="margin-bottom:0">
+        <button class="tab on" data-t="s">학생</button>
+        <button class="tab" data-t="t">교사</button>
+      </div>
+      <div class="lcard">
+        <form id="fs">
+          <label class="f">학급 코드</label><input class="in" id="code" autocomplete="off" autocapitalize="characters" required>
+          <label class="f">별명</label><input class="in" id="nick" autocomplete="off" required>
+          <div class="help">실명이 아니라 선생님이 정해 준 별명(모둠 이름)을 씁니다.</div>
+          <label class="f">PIN (숫자 6자리)</label><input class="in" id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required>
+          <div class="err" id="es"></div>
+          <button class="btn pri big">들어가기</button>
+        </form>
+        <form id="ft" class="hidden">
+          <label class="f">아이디</label><input class="in" id="tid" autocomplete="username" required>
+          <label class="f">비밀번호</label><input class="in" id="tpw" type="password" autocomplete="current-password" required>
+          <div class="err" id="et"></div>
+          <button class="btn pri big">로그인</button>
+        </form>
+      </div>
+      <div class="privacy">개인정보(실명, 전화번호 등)를 입력하지 마세요.</div>
+    </div>
+  </section>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+  const u = new URL(location.href);
+  if (u.searchParams.get('code')) $('#code').value = u.searchParams.get('code');
+  if (u.searchParams.get('nick')) $('#nick').value = u.searchParams.get('nick');
+  const BASE = location.origin + location.pathname.replace(/[^/]*$/, '');
+  $('#qrUrl').textContent = BASE.replace(/^https?:\/\//, '');
+  try { new QRCode($('#qr'), { text: BASE, width: 300, height: 300, colorDark: '#1b2440' }); } catch (e) {}
+  $$('.tab').forEach(b => b.onclick = () => {
+    $$('.tab').forEach(x => x.classList.toggle('on', x === b));
+    $('#fs').classList.toggle('hidden', b.dataset.t !== 's'); $('#ft').classList.toggle('hidden', b.dataset.t !== 't');
+  });
+  api('/api/me').then(m => { if (m.role === 'student') location.href = 'student.html'; if (m.role === 'teacher') location.href = 'teacher.html'; }).catch(() => {});
+  $('#fs').onsubmit = async e => { e.preventDefault(); $('#es').textContent = '';
+    try { await api('/api/login/student', { method: 'POST', body: { code: $('#code').value, nickname: $('#nick').value, pin: $('#pin').value } }); location.href = 'student.html'; }
+    catch (er) { $('#es').textContent = er.message; } };
+  $('#ft').onsubmit = async e => { e.preventDefault(); $('#et').textContent = '';
+    try { const r = await api('/api/login/teacher', { method: 'POST', body: { id: $('#tid').value, password: $('#tpw').value } }); if (r.firstSetup) alert('교사 계정을 만들었어요. 방금 입력한 아이디와 비밀번호로 앞으로 로그인해요.'); location.href = 'teacher.html'; }
+    catch (er) { $('#et').textContent = er.message; } };
+</script>
+</body>
+</html>
