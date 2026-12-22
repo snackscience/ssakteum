@@ -6,18 +6,24 @@ let ME, PLAN, RECORDS = [], PHOTOS = [], REPORT = { data: {} };
 const V = () => $('#view');
 const condColor = i => COLORS[i % COLORS.length];
 
-/* ---------------- 메뉴 구조 ---------------- */
-const LESSONS = [
-  { n: 1, t: '탐구 설계', d: '모둠원 · 문제 인식 · 가설 · 준비물 · 변인 통제 · 실험 설계', items: [['design', '탐구 설계서']] },
-  { n: 2, t: '실험 준비', d: '접시 세팅 · 씨앗 놓기 · 0일차 기록', items: [['setup', '실험 세팅'], ['guide', '무씨 키우기 안내']] },
-  { n: 3, t: '관찰 기록', d: '날마다 물 · 발아 · 길이 · 특징 · 사진', items: [['records', '관찰 기록'], ['photos', '사진 기록']] },
-  { n: 4, t: '데이터 정리', d: '표로 정리하고 그래프로 보기', items: [['data', '데이터 표'], ['graphs', '그래프']] },
-  { n: 5, t: '통계 분석', d: '기술통계 · 검정 · 발아 속도 · 생장 속도', items: [['stats', '통계 분석']] },
-  { n: 6, t: '결론과 보고', d: '결과 정리 · 해석 · 결론 · 성찰', items: [['report', '결과 보고서']] },
+/* ---------------- 메뉴 구조 (4단계) ---------------- */
+const STAGES = [
+  { n: 1, t: '실험 설계하기', k: '설계', d: '모둠 구성 · 배경 지식 · AI 문답 튜터 · 문제 인식과 가설 · 변인 통제 · 실험 설계 · AI 설계 점검',
+    items: [['team', '모둠 구성과 연구 약속'], ['pre', '사전 설문'], ['bg', '배경 지식 탐구'], ['tutor', 'AI 문답 튜터'], ['problem', '문제 인식과 가설'], ['vars', '변인 통제'], ['plan', '준비물과 실험 설계'], ['check', 'AI 설계 점검 · 제출']] },
+  { n: 2, t: '실험 데이터 모으기', k: '수집', d: '실험 세팅 · 날마다 관찰 기록 · 사진 · AI 사진 판독 · 관찰 일지 · 데이터 품질 점검',
+    items: [['setup', '실험 세팅'], ['records', '관찰 기록'], ['photos', '사진 기록'], ['aiphoto', 'AI 사진 판독'], ['journal', '관찰 일지'], ['quality', '데이터 품질 점검']] },
+  { n: 3, t: '실험 데이터 분석하기', k: '분석', d: '데이터 표 · 그래프 · 통계 분석 · AI 분석 도우미와 검증 · 분석과 해석',
+    items: [['data', '데이터 표'], ['graphs', '그래프'], ['stats', '통계 분석'], ['aian', 'AI 분석 도우미 · 검증'], ['interp', '분석과 해석']] },
+  { n: 4, t: '결과 보고서 작성하기', k: '보고', d: '결과 보고서 · AI 보고서 피드백 · 발표 포스터 · 성찰과 사후 설문',
+    items: [['report', '결과 보고서'], ['aifb', 'AI 보고서 피드백'], ['poster', '발표 포스터'], ['post', '성찰과 사후 설문']] },
 ];
-const GENERAL = [['home', '처음 화면'], ['goal', '활동 목표'], ['docs', '내 보고서'], ['guide', '무씨 키우기 안내']];
-const ROUTE_LESSON = { design: 1, setup: 2, guide: 2, records: 3, photos: 3, data: 4, graphs: 4, stats: 5, report: 6 };
-const ROUTE_TITLE = { home: '처음 화면', goal: '활동 목표', docs: '내 보고서', guide: '무씨 키우기 안내', design: '탐구 설계서', setup: '실험 세팅', records: '관찰 기록', photos: '사진 기록', data: '데이터 표', graphs: '그래프', stats: '통계 분석', report: '결과 보고서' };
+const GENERAL = [['home', '처음 화면'], ['goal', '활동 목표'], ['docs', '내 활동 현황'], ['guide', '무씨 키우기 안내'], ['ailog', 'AI 활용 기록']];
+const ROUTE_STAGE = {}, ROUTE_TITLE = {}, ROUTE_NO = {};
+STAGES.forEach(st => st.items.forEach(([r, t], i) => { ROUTE_STAGE[r] = st.n; ROUTE_TITLE[r] = t; ROUTE_NO[r] = `${st.n}-${i + 1}`; }));
+GENERAL.forEach(([r, t]) => ROUTE_TITLE[r] = t);
+const FLOW = STAGES.flatMap(st => st.items.map(i => i[0]));
+const LESSONS = STAGES; // 예전 이름 호환
+let SAMPLE_MODE = false, AI = { status: { on: false }, log: [] };
 
 /* ---------------- 기본값(무씨 키우기에 필요한 것) ---------------- */
 const VAR_PRESETS = {
@@ -88,11 +94,12 @@ const STAT_QS = [
   ['stat_q4', '통계만으로 설명할 수 없는 한계는 무엇인가요?', '씨앗 수, 측정 방법, 온도·빛 같은 다른 요인을 생각해 봐요.'],
 ];
 const REPORT_SECTIONS = [
-  ['rs1', '탐구 개요', [['r_title', '탐구 제목', '설계서의 탐구 질문을 바탕으로 짧고 분명하게']]],
+  ['rs1', '탐구 개요', [['r_title', '탐구 제목', '설계서의 탐구 질문을 바탕으로 짧고 분명하게'], ['r_motive', '탐구 동기', '1-5 문제 인식에서 무엇을 보고 궁금해졌는지']]],
   ['rs2', '실험 결과', [['res_obs', '관찰한 변화', '날짜에 따라 조건마다 어떻게 달라졌는지, 사진과 기록을 근거로'], ['res_graph', '그래프 해석', '그래프에서 읽은 경향을 수치와 함께']]],
   ['rs3', '통계 해석', STAT_QS],
-  ['rs4', '결론', [['concl_hyp', '가설은 지지되었나요?', '가설 문장을 다시 적고, 데이터가 가설을 지지하는지 판단해요'], ['conclusion', '결론', '탐구 질문에 대한 답을 데이터를 근거로']]],
-  ['rs5', '평가와 성찰', [['limits', '한계와 개선점', '다시 한다면 무엇을 바꿀까요?'], ['next', '더 알아보고 싶은 것', '2단계 「틔」(멘델 완두)로 이어질 질문'], ['reflect', '모둠 활동 성찰', '역할을 어떻게 나눴고, 무엇을 배웠는지'], ['ai_use', 'AI 활용 기록 (선택)', '사용한 도구, 질문, 그대로 쓰지 않고 확인한 부분']]],
+  ['rs4', '분석과 해석', [['err_src', '오차와 다른 요인', '결과에 영향을 줬을 수 있는 것'], ['bio_explain', '과학적 설명', '물 흡수, 산소, 효소, 호흡 같은 개념으로 원인 설명'], ['hyp_check', '가설과 비교', '예상과 같은 점, 다른 점']]],
+  ['rs5', '결론', [['concl_hyp', '가설은 지지되었나요?', '가설 문장을 다시 적고, 데이터가 가설을 지지하는지 판단해요'], ['conclusion', '결론', '탐구 질문에 대한 답을 데이터를 근거로']]],
+  ['rs6', '평가와 다음 탐구', [['limits', '한계와 개선점', '다시 한다면 무엇을 바꿀까요?'], ['next', '더 알아보고 싶은 것', '2단계 「틔」(멘델 완두)로 이어질 질문'], ['ai_use', 'AI 활용 기록', '사용한 기능과 횟수, 그대로 쓰지 않고 확인한 부분 · AI 활용 기록 화면에서 자동 요약 가능']]],
 ];
 const REPORT_KEYS = () => REPORT_SECTIONS.flatMap(s => s[2].map(q => q[0])).filter(k => k !== 'ai_use');
 const MEASURES = {
@@ -137,6 +144,7 @@ let planT, planBusy = false, planAgain = false;
 function planDirty() { if (PLAN.locked_at) return; setSave('dirty'); clearTimeout(planT); planT = setTimeout(savePlanNow, 1200); refreshDesignMeta(); }
 async function savePlanNow() {
   clearTimeout(planT);
+  if (SAMPLE_MODE) { setSave('saved', ' (샘플·저장 안 함)'); return; }
   if (planBusy) { planAgain = true; return; }
   planBusy = true; setSave('saving');
   try {
@@ -152,6 +160,7 @@ let repT, repBusy = false, repAgain = false;
 function repDirty() { if (REPORT.submitted_at) return; setSave('dirty'); clearTimeout(repT); repT = setTimeout(saveRepNow, 1200); refreshReportMeta(); }
 async function saveRepNow() {
   clearTimeout(repT);
+  if (SAMPLE_MODE) { setSave('saved', ' (샘플·저장 안 함)'); return; }
   if (repBusy) { repAgain = true; return; }
   repBusy = true; setSave('saving');
   try { const r = await api('/api/report', { method: 'PUT', body: { data: REPORT.data } }); REPORT.updated_at = r.updated_at; setSave('saved', ' ' + (r.updated_at || '').slice(11, 16)); }
@@ -165,30 +174,37 @@ const recDates = () => [...new Set(RECORDS.map(r => r.date))].sort();
 const startDate = () => PLAN.design?.startDate || recDates()[0] || todayKST();
 const dayN = d => Math.round((new Date(d + 'T00:00:00') - new Date(startDate() + 'T00:00:00')) / 864e5);
 const dLabel = d => { const n = dayN(d); return n < 0 ? `시작 ${-n}일 전` : `${n}일차`; };
-function lessonDone() {
-  const days = recDates().length, need = Math.max(1, Number(PLAN.design?.days) || 7);
-  return {
-    1: !!PLAN.locked_at,
-    2: REPORT.data.su_done === '1',
-    3: days >= need,
-    4: !!(REPORT.data.res_graph || '').trim() || localStorage.getItem('ssak_seen_data_' + ME.group.id) === '1',
-    5: !!(REPORT.data.stat_q1 || '').trim(),
-    6: !!REPORT.submitted_at,
-  };
+function itemDone(r) {
+  const D = REPORT.data, P = PLAN, ch = designProgress()[2], ok = k => ch[k] && ch[k].every(Boolean);
+  const need = Math.max(1, Number(P.design?.days) || 7);
+  return ({
+    team: ok('sec-members') && ETHICS.every((_, i) => D['eth_' + i] === '1'), pre: surveyDone('pre'), bg: filled(D.bg_note) && D.bg_quiz != null && D.bg_quiz !== '',
+    tutor: AI.log.some(l => l.kind === 'tutor') || filled(D.tutor_after), problem: ok('sec-problem') && ok('sec-hypo'), vars: ok('sec-var'), plan: ok('sec-mat') && ok('sec-design'), check: !!P.locked_at,
+    setup: D.su_done === '1', records: recDates().length > 0 && dayN(recDates().slice(-1)[0]) >= need, photos: PHOTOS.length >= P.conditions.length, aiphoto: Object.keys(jget('aiph_json', {})).length > 0,
+    journal: Object.keys(D).filter(k => /^jr_\d/.test(k) && filled(D[k])).length >= 3, quality: D.q_done === '1',
+    data: filled(D.data_note), graphs: filled(D.res_graph), stats: filled(D.stat_q1), aian: Object.keys(jget('aiv_json', {})).length > 0, interp: filled(D.err_src) && filled(D.bio_explain),
+    report: !!REPORT.submitted_at, aifb: filled(D.fb_plan), poster: D.poster_ok === '1', post: surveyDone('post') && filled(D.reflect),
+  })[r] || false;
 }
-const currentLesson = () => { const d = lessonDone(); return (LESSONS.find(l => !d[l.n]) || LESSONS[5]).n; };
-const lessonFirstRoute = n => LESSONS[n - 1].items[0][0];
+function stageDone() { const o = {}; STAGES.forEach(st => o[st.n] = st.n === 1 ? !!PLAN.locked_at : st.n === 4 ? !!REPORT.submitted_at && surveyDone('post') : st.items.every(i => itemDone(i[0]))); return o; }
+const lessonDone = stageDone;
+const currentStage = () => { const d = stageDone(); return (STAGES.find(l => !d[l.n]) || STAGES[3]).n; };
+const currentLesson = currentStage;
+const nextItem = n => (STAGES[n - 1].items.find(i => !itemDone(i[0])) || STAGES[n - 1].items[0])[0];
+const lessonFirstRoute = nextItem;
+const jget = (k, d) => { try { return JSON.parse(REPORT.data[k] || '') ?? d; } catch (e) { return d; } };
+const jset = (k, v) => { REPORT.data[k] = JSON.stringify(v); repDirty(); };
 
 /* ---------------- 셸: 레일 · 상단바 · 메가 메뉴 ---------------- */
 function drawMega(route) {
-  const cur = currentLesson(), done = lessonDone();
-  const lessonCol = l => `<div class="mg ${l.n === cur ? 'now' : ''}"><div class="mg-h"><span class="lb ${done[l.n] ? 'done' : l.n === cur ? '' : 'ghost'}">${l.n}차시</span>${esc(l.t)}${l.n === cur ? ' <span class="lb">이번 차시</span>' : ''}</div>
-    ${l.items.map(([r, t]) => `<a href="#${r}" class="${r === route ? 'on' : ''}">${esc(t)}</a>`).join('')}</div>`;
-  $('#mega').innerHTML = `<div class="mega-grid">
-    <div class="mg">${GENERAL.map(([r, t]) => `<a href="#${r}" class="${r === route ? 'on' : ''}">${esc(t)}</a>`).join('')}</div>
-    ${LESSONS.map(lessonCol).join('')}
-    </div><div class="mega-foot"><span>${esc(ME.group.className)} · ${esc(ME.group.nickname)}</span><span class="sp" style="flex:1"></span><button class="btn sm round" id="logoutBtn">로그아웃</button></div>`;
-  $('#logoutBtn').onclick = async () => { await savePlanNow(); await saveRepNow(); await api('/api/logout', { method: 'POST' }).catch(() => {}); location.href = './'; };
+  const cur = currentStage(), done = stageDone();
+  const col = st => `<div class="mg ${st.n === cur ? 'now' : ''}"><div class="mg-h"><span class="lb ${done[st.n] ? 'done' : st.n === cur ? '' : 'ghost'}">${st.n}단계</span>${esc(st.t)}${st.n === cur ? ' <span class="lb">지금</span>' : ''}</div>
+    ${st.items.map(([r, t]) => `<a href="#${r}" class="${r === route ? 'on' : ''}"><span class="mno">${ROUTE_NO[r]}</span>${esc(t)}${itemDone(r) ? ' <span class="mck">✓</span>' : ''}${/^ai|tutor/.test(r) ? ' <span class="mai">AI</span>' : ''}</a>`).join('')}</div>`;
+  $('#mega').innerHTML = `<div class="mega-grid five">
+    <div class="mg"><div class="mg-h">공통</div>${GENERAL.map(([r, t]) => `<a href="#${r}" class="${r === route ? 'on' : ''}">${esc(t)}</a>`).join('')}</div>
+    ${STAGES.map(col).join('')}
+    </div><div class="mega-foot"><span>${esc(ME.group.className)} · ${esc(ME.group.nickname)}${SAMPLE_MODE ? ' · <b style="color:#b45309">샘플 보기 중</b>' : ''}</span><span class="sp" style="flex:1"></span>${SAMPLE_MODE && !ME._real ? '<a class="btn sm round" href="./">로그인 화면으로</a>' : '<button class="btn sm round" id="logoutBtn">로그아웃</button>'}</div>`;
+  const lo = $('#logoutBtn'); if (lo) lo.onclick = async () => { sessionStorage.removeItem('ssak_sample'); if (!SAMPLE_MODE) { await savePlanNow(); await saveRepNow(); } await realApi('/api/logout', { method: 'POST' }).catch(() => {}); location.href = './'; };
 }
 function toggleMega(on) { const m = $('#mega'); on = on ?? !m.classList.contains('on'); m.classList.toggle('on', on); $('#menuBtn').classList.toggle('on', on); $('#riMenu').classList.toggle('on', on); }
 $('#menuBtn').onclick = $('#riMenu').onclick = () => toggleMega();
@@ -196,36 +212,67 @@ $('#mega').addEventListener('click', e => { if (e.target.closest('a')) toggleMeg
 document.addEventListener('click', e => { if (!e.target.closest('#mega,#menuBtn,#riMenu')) toggleMega(false); });
 
 function shell(route) {
-  const cur = currentLesson(), ln = ROUTE_LESSON[route];
-  $('#riNow').href = '#' + lessonFirstRoute(cur);
+  const cur = currentStage(), ln = ROUTE_STAGE[route];
+  $('#riNow').href = '#' + nextItem(cur);
   $('#riHome').classList.toggle('on', route === 'home');
   $('#riNow').classList.toggle('on', ln === cur);
-  $('#railStep').textContent = `${cur} / 6 차시`;
-  $('#abLesson').textContent = ln ? `${ln}차시 · ${ROUTE_TITLE[route]}` : ROUTE_TITLE[route] || '처음';
+  $('#railStep').textContent = `${cur} / 4 단계`;
+  $$('.ri[data-st]').forEach(a => { const n = +a.dataset.st; a.href = '#' + nextItem(n); a.classList.toggle('on', ln === n); a.classList.toggle('done', !!stageDone()[n]); });
+  $('#abLesson').textContent = ln ? `${ln}단계 · ${ROUTE_NO[route]} ${ROUTE_TITLE[route]}` : ROUTE_TITLE[route] || '처음';
+  document.title = (ROUTE_TITLE[route] || '처음') + ' · 싹틔움 무씨 발아 탐구';
   drawMega(route);
+}
+// 화면 아래 이전·다음 활동
+function pager(route) {
+  const i = FLOW.indexOf(route); if (i < 0) return '';
+  const pv = FLOW[i - 1], nx = FLOW[i + 1];
+  return `<nav class="pager">${pv ? `<a class="pg prev" href="#${pv}"><small>← 이전 · ${ROUTE_NO[pv]}</small><b>${esc(ROUTE_TITLE[pv])}</b></a>` : '<span></span>'}
+    ${nx ? `<a class="pg next" href="#${nx}"><small>다음 · ${ROUTE_NO[nx]} →</small><b>${esc(ROUTE_TITLE[nx])}</b></a>` : '<span></span>'}</nav>`;
 }
 
 /* ---------------- 시작 ---------------- */
-async function boot() {
-  let all;
-  try { all = await api('/api/s/all'); }
-  catch (e) { // 예전 서버와도 동작
-    if (!/없는 기능/.test(e.message)) { V().innerHTML = `<div class="sec"><p>${esc(e.message)}</p></div>`; return; }
-    const me = await api('/api/me'); const [plan, records, photos, report] = await Promise.all([api('/api/plan'), api('/api/records'), api('/api/photos'), api('/api/report')]);
-    all = { me, plan, records, photos, report };
-  }
-  ME = all.me; if (ME.role !== 'student') return location.href = './';
-  PLAN = all.plan; RECORDS = all.records; PHOTOS = all.photos; REPORT = all.report; REPORT.data ||= {};
+const realApi = api;
+api = async function (path, opt = {}) { return SAMPLE_MODE ? sampleApi(path, opt) : realApi(path, opt); };
+function loadAll(all) {
+  ME = all.me; PLAN = all.plan; RECORDS = all.records; PHOTOS = all.photos; REPORT = all.report; REPORT.data ||= {};
+  AI = all.ai || { status: { on: false }, log: [] }; AI.log ||= [];
   RECORDS.forEach(r => { r.stems ||= []; r.extra ||= {}; });
   ensurePlan();
+}
+async function boot() {
+  const wantSample = new URLSearchParams(location.search).get('sample') === '1' || sessionStorage.getItem('ssak_sample') === '1';
+  let real = null;
+  if (localStorage.getItem('ssak_token')) {
+    try { real = await realApi('/api/s/all'); }
+    catch (e) {
+      if (/없는 기능/.test(e.message)) { const me = await realApi('/api/me'); const [plan, records, photos, report] = await Promise.all([realApi('/api/plan'), realApi('/api/records'), realApi('/api/photos'), realApi('/api/report')]); real = { me, plan, records, photos, report }; }
+      else if (!wantSample) { V().innerHTML = `<div class="sec"><p>${esc(e.message)}</p><a class="btn" href="./">처음으로</a></div>`; return; }
+    }
+  }
+  if (real && real.me.role !== 'student' && !wantSample) return location.href = './';
+  if (wantSample || !real) {
+    if (!wantSample) return location.href = './';
+    SAMPLE_MODE = true; sessionStorage.setItem('ssak_sample', '1');
+    const smp = buildSample(); smp.me._real = !!(real && real.me.role === 'student'); loadAll(smp);
+  } else loadAll(real);
+  $('#sampleTg').checked = SAMPLE_MODE;
+  document.body.classList.toggle('sample', SAMPLE_MODE);
+  $('#sampleTg').onchange = e => {
+    if (e.target.checked) { if (!confirm('샘플 보기를 켤까요?\n완성된 예시 모둠의 데이터로 모든 화면을 볼 수 있어요. 샘플에서 고친 내용은 저장되지 않아요.')) return e.target.checked = false; sessionStorage.setItem('ssak_sample', '1'); }
+    else { sessionStorage.removeItem('ssak_sample'); if (!(real && real.me.role === 'student')) { location.href = './'; return; } }
+    if (new URLSearchParams(location.search).get('sample') === '1') location.href = location.pathname + location.hash; else location.reload();
+  };
   window.onhashchange = route; route();
 }
 const VIEWS = {};
 function route() {
-  const r = (location.hash || '#home').slice(1).split('?')[0];
+  let r = (location.hash || '#home').slice(1).split('?')[0];
+  if (r === 'design') { location.replace('#team'); return; }
   const fn = VIEWS[r] ? r : 'home';
   shell(fn);
   VIEWS[fn]();
+  if (FLOW.includes(fn) && !$('#view .pager')) V().insertAdjacentHTML('beforeend', pager(fn));
+  if (SAMPLE_MODE && !$('#view .sample-bar')) V().insertAdjacentHTML('afterbegin', '<div class="sample-bar">🧪 <b>샘플 보기</b> · 완성된 예시 모둠(새싹연구소)의 데이터예요. 고쳐 볼 수는 있지만 저장되지 않아요. 상단의 ‘샘플 보기’ 체크를 풀면 우리 모둠으로 돌아가요.</div>');
   if (!location.hash.includes('#sec-')) scrollTo(0, 0);
 }
 
@@ -262,22 +309,41 @@ const filled = v => v != null && String(v).trim() !== '';
    처음 화면
    ===================================================================== */
 VIEWS.home = function () {
-  const cur = currentLesson(), done = lessonDone(), L = LESSONS[cur - 1];
+  const cur = currentStage(), done = stageDone(), L = STAGES[cur - 1];
   const days = recDates().length, today = todayKST(), todayDone = RECORDS.some(r => r.date === today);
+  const allItems = FLOW.length, doneItems = FLOW.filter(itemDone).length;
+  const ni = nextItem(cur);
   V().innerHTML = `
   <section class="hero2">
-    <div class="eyebrow">─ 싹·틔·움 1단계 · 싹 — 무씨 발아 탐구</div>
-    <h1>${esc(ME.group.nickname)} 연구팀,<br><b>씨앗 한 알</b>의 변화를 <b>데이터</b>로 읽어 봐요.</h1>
-    <div class="meta">${esc(ME.group.className)} · 관찰 ${days}일 · 사진 ${PHOTOS.length}장 · ${PLAN.locked_at ? '설계서 제출 완료' : '설계서 작성 중'}</div>
-    <a class="now-card" href="#${lessonFirstRoute(cur)}"><span class="lb">${cur}차시 · 이번 차시</span><span><b>${esc(L.t)}</b><div class="muted small">${esc(L.d)}</div></span><span class="go">→</span></a>
+    <div class="eyebrow">─ 싹·틔·움 1단계 「싹」 · 무씨 발아 탐구 프로젝트</div>
+    <h1>${esc(ME.group.nickname)} 연구팀,<br><b>씨앗 한 알</b>의 변화를 <b>데이터</b>와 <b>AI</b>로 읽어 봐요.</h1>
+    <div class="meta">${esc(ME.group.className)} · 활동 ${doneItems}/${allItems} · 관찰 ${days}일 · 사진 ${PHOTOS.length}장 · AI 활용 ${AI.log.length}회</div>
+    <a class="now-card" href="#${ni}"><span class="lb">${cur}단계 · 지금 할 차례</span><span><b>${ROUTE_NO[ni]} ${esc(ROUTE_TITLE[ni])}</b><div class="muted small">${esc(L.t)} — ${esc(L.d)}</div></span><span class="go">→</span></a>
   </section>
-  ${PLAN.locked_at ? `<div class="sec" style="margin-top:16px"><h3>오늘 할 일 <span class="tag ${todayDone ? 'ok' : 'wait'}">${todayDone ? '오늘 기록함' : '아직 안 함'}</span></h3>
+  <div class="goalbox"><b>프로젝트 최종 목표</b> 무씨를 키우며 스스로 탐구 질문을 만들고, 공정한 실험을 설계하고, 날마다 데이터를 모아 통계와 AI로 분석한 뒤, <b>과학적 근거로 결론을 내리고 보고하는 연구자</b>가 되어 봐요.</div>
+  ${PLAN.locked_at && dayN(today) > (Number(PLAN.design?.days) || 7) + 2 ? `<div class="sec" style="margin-top:16px"><h3>관찰 기간이 끝났어요 <span class="tag ok">${days}일 기록</span></h3><div class="lead">${fmtDate(startDate())}부터 ${PLAN.design?.days || 7}일 동안 관찰했어요. 이제 데이터를 점검하고 분석해요.</div><div class="row"><a class="btn pri" href="#quality">2-6 데이터 품질 점검</a><a class="btn" href="#data">3-1 데이터 표</a></div></div>` : PLAN.locked_at ? `<div class="sec" style="margin-top:16px"><h3>오늘 할 일 <span class="tag ${todayDone ? 'ok' : 'wait'}">${todayDone ? '오늘 기록함' : '아직 안 함'}</span></h3>
     <div class="lead">${fmtDate(today)} · ${dLabel(today)}</div>${waterGuide(today)}
-    <div class="row" style="margin-top:12px"><a class="btn pri" href="#records">오늘 관찰 기록하기</a><a class="btn" href="#photos">사진 올리기</a></div></div>` : ''}
-  <div class="lessons">${LESSONS.map(l => `<a class="lesson ${l.n === cur ? 'now' : ''} ${done[l.n] ? 'done' : ''}" href="#${lessonFirstRoute(l.n)}">
-    <span class="lb ${done[l.n] ? 'done' : l.n === cur ? '' : 'ghost'}">${l.n}차시</span><div class="lt">${esc(l.t)}</div><div class="ld">${esc(l.d)}</div>
-    <div class="st">${done[l.n] ? '✓ 완료' : l.n === cur ? '● 지금 할 차례' : '○ 아직'}</div></a>`).join('')}</div>`;
+    <div class="row" style="margin-top:12px"><a class="btn pri" href="#records">오늘 관찰 기록하기</a><a class="btn" href="#photos">사진 올리기</a><a class="btn" href="#journal">관찰 일지 쓰기</a></div></div>` : ''}
+  <div class="stages">${STAGES.map(st => { const n = st.items.filter(i => itemDone(i[0])).length;
+    return `<div class="stage ${st.n === cur ? 'now' : ''} ${done[st.n] ? 'done' : ''}">
+      <div class="st-h"><span class="st-n">${st.n}</span><div><div class="st-k">${st.n}단계 · ${st.k}</div><div class="st-t">싹틔움 무씨 발아 ${esc(st.t)}</div></div>
+        <span class="st-p">${done[st.n] ? '✓ 완료' : `${n}/${st.items.length}`}</span></div>
+      <div class="bar"><i style="width:${Math.round(100 * n / st.items.length)}%"></i></div>
+      <ol class="st-items">${st.items.map(([r, t]) => `<li class="${itemDone(r) ? 'ok' : ''} ${r === ni ? 'cur' : ''}"><a href="#${r}"><span class="mno">${ROUTE_NO[r]}</span>${esc(t)}${/^ai|tutor/.test(r) ? ' <span class="mai">AI</span>' : ''}</a></li>`).join('')}</ol></div>`; }).join('')}</div>
+  <div class="sec" style="margin-top:16px"><h3>탐구 흐름 한눈에 보기</h3>${flowSVG()}</div>
+  <div class="notice"><b>알림</b> 실명, 학교, 전화번호 대신 별명을 써요. 사진에는 얼굴과 이름표가 나오지 않게 찍어요. AI의 답은 <b>참고 자료</b>예요. 그대로 옮기지 말고 우리 데이터로 확인해요.</div>`;
 };
+function flowSVG() {
+  const W = 920, bw = 205, gap = 33, cols = ['#0f5fd7', '#13a46a', '#f08a3c', '#7c5cdb'];
+  return `<svg viewBox="0 0 ${W} 150" class="flowsvg" role="img" aria-label="4단계 탐구 흐름">
+    ${STAGES.map((st, i) => { const x = i * (bw + gap); return `<g><rect x="${x}" y="10" width="${bw}" height="100" rx="16" fill="${cols[i]}" opacity=".1"/><rect x="${x}" y="10" width="${bw}" height="100" rx="16" fill="none" stroke="${cols[i]}" stroke-width="2"/>
+      <circle cx="${x + 26}" cy="38" r="15" fill="${cols[i]}"/><text x="${x + 26}" y="43" text-anchor="middle" fill="#fff" font-weight="800" font-size="15">${st.n}</text>
+      <text x="${x + 50}" y="43" font-weight="800" font-size="15" fill="#0b2545">${st.t}</text>
+      ${st.items.slice(0, 4).map((it, k) => `<text x="${x + 16}" y="${66 + k * 12}" font-size="10.5" fill="#33415c">· ${it[1].slice(0, 16)}</text>`).join('')}
+      ${i < 3 ? `<path d="M${x + bw + 6} 60 h${gap - 12}" stroke="#9aa8bf" stroke-width="2.5" marker-end="url(#ar)"/>` : ''}</g>`; }).join('')}
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9aa8bf"/></marker></defs>
+    <text x="${W / 2}" y="138" text-anchor="middle" font-size="12" fill="#5c6b84">AI는 각 단계에서 질문을 던지고 점검하는 조력자 · 판단과 결론은 우리가</text></svg>`;
+}
 function waterGuide(d) {
   const w = PLAN.waterRule || {}, wk = new Date(d + 'T00:00:00').getDay(), fri = wk === 5;
   const rows = PLAN.conditions.map((c, i) => `<tr><td class="l"><span style="color:${condColor(i)}">●</span> ${esc(c.name)} ${c.isBase ? '<span class="tag base">기준</span>' : ''}</td><td>${c.water ?? w.base ?? '–'} mL${fri && w.weekendExtra != null ? ` <b style="color:#b45309">+${w.weekendExtra}</b>` : ''}</td></tr>`).join('');
@@ -286,19 +352,24 @@ function waterGuide(d) {
 }
 
 /* =====================================================================
-   활동 목표 · 무씨 키우기 안내 · 내 보고서
+   활동 목표 · 무씨 키우기 안내 · 내 활동 현황
    ===================================================================== */
 VIEWS.goal = function () {
   V().innerHTML = `<div class="sec"><h3>활동 목표</h3><div class="lead">무씨 발아 탐구를 마치면 이런 것을 할 수 있어요.</div>
     <ol style="line-height:1.9;margin:8px 0 0;padding-left:20px">
-      <li>생활 속 관찰에서 <b>탐구 문제</b>를 찾고, 근거를 갖춘 <b>가설</b>을 세울 수 있다.</li>
-      <li><b>조작변인 · 종속변인 · 통제변인</b>을 구분해 공정한 실험을 설계할 수 있다.</li>
-      <li>날마다 같은 방법으로 <b>측정하고 기록</b>하며, 사진으로 증거를 남길 수 있다.</li>
-      <li>표와 그래프로 데이터를 정리하고 <b>평균 · 흩어짐 · 신뢰구간 · 검정</b>으로 비교할 수 있다.</li>
-      <li>데이터를 근거로 <b>결론</b>을 내리고, 탐구의 한계와 다음 질문을 제시할 수 있다.</li></ol></div>
-  <div class="sec"><h3>차시별 흐름</h3><div class="tbl-wrap"><table class="tbl"><tr><th>차시</th><th>활동</th><th>하는 일</th><th>결과물</th></tr>
-    ${LESSONS.map(l => `<tr><td><span class="lb">${l.n}차시</span></td><td><b>${esc(l.t)}</b></td><td class="l">${esc(l.d)}</td><td>${l.items.map(i => `<a href="#${i[0]}">${esc(i[1])}</a>`).join(', ')}</td></tr>`).join('')}</table></div>
-    <div class="tip">3차시(관찰 기록)는 하루 수업이 아니라 <b>관찰 기간 동안 날마다</b> 이어서 해요.</div></div>`;
+      <li>생활 속 관찰과 배경 지식에서 <b>탐구 문제</b>를 찾고, 근거를 갖춘 <b>가설</b>을 세울 수 있다.</li>
+      <li><b>조작변인 · 종속변인 · 통제변인</b>을 구분해 공정한 실험을 설계하고, AI 점검을 받아 스스로 고칠 수 있다.</li>
+      <li>날마다 같은 방법으로 <b>측정하고 기록</b>하며, 사진과 관찰 일지로 증거를 남기고 데이터 품질을 점검할 수 있다.</li>
+      <li>표와 그래프로 정리하고 <b>평균 · 흩어짐 · 신뢰구간 · 검정 · 효과크기</b>로 비교할 수 있다.</li>
+      <li>AI 분석 결과를 그대로 믿지 않고 <b>데이터로 검증</b>할 수 있다.</li>
+      <li>데이터를 근거로 <b>결론과 과학적 설명</b>을 쓰고, 한계와 다음 질문을 보고·발표할 수 있다.</li></ol></div>
+  <div class="sec"><h3>단계별 흐름</h3><div class="tbl-wrap"><table class="tbl"><tr><th>단계</th><th>활동</th><th>결과물</th><th>AI 역할</th></tr>
+    ${STAGES.map(st => `<tr><td><span class="lb">${st.n}단계</span></td><td class="l"><b>싹틔움 무씨 발아 ${esc(st.t)}</b><div class="small muted">${esc(st.d)}</div></td><td class="l">${st.items.map(i => `<a href="#${i[0]}">${ROUTE_NO[i[0]]} ${esc(i[1])}</a>`).join('<br>')}</td>
+      <td class="l small">${['탐구 질문을 다듬는 문답, 설계서 루브릭 점검', '접시 사진에서 싹 튼 수·특징 판독(학생 기록과 비교), 관찰 일지 피드백', '요약 통계에서 주장 찾기 → 학생이 근거로 검증', '루브릭 기반 보고서 피드백 → 반영 계획'][st.n - 1]}</td></tr>`).join('')}</table></div>
+    <div class="tip">2단계(데이터 모으기)는 하루 수업이 아니라 <b>관찰 기간 동안 날마다</b> 이어서 해요.</div></div>
+  <div class="sec"><h3>AI를 이렇게 써요</h3><div class="grid2">
+    <div class="explain"><b>AI가 하는 일</b><ul><li>질문을 던져 생각을 넓혀 줘요.</li><li>기준(루브릭)에 따라 빠진 곳을 알려 줘요.</li><li>사진·숫자에서 눈에 띄는 점을 제안해요.</li></ul></div>
+    <div class="explain warn"><b>우리가 하는 일</b><ul><li>AI 답을 <b>우리 데이터로 확인</b>해요.</li><li>맞는지 틀린지 판단하고 이유를 적어요.</li><li>최종 문장은 우리가 써요. 사용 기록은 <a href="#ailog">AI 활용 기록</a>에 자동으로 남아요.</li></ul></div></div></div>`;
 };
 VIEWS.guide = function () {
   V().innerHTML = `<div class="sec guide"><h3>무씨 키우기 안내</h3><div class="lead">실험을 설계하고 세팅할 때 참고해요. 모르는 것은 책이나 믿을 만한 자료로 꼭 다시 확인해요.</div>
@@ -318,16 +389,109 @@ VIEWS.guide = function () {
       <tr><td class="l">싹 튼 기준이 헷갈려요</td><td class="l">뿌리가 껍질 밖으로 <b>눈에 보이게</b> 나오면 싹 튼 것으로 정하는 경우가 많아요. 모둠 기준을 설계서에 적어요.</td></tr></table></div></div>`;
 };
 VIEWS.docs = function () {
-  const dp = designProgress(), rp = reportProgress(), su = SETUP_ITEMS.filter((_, i) => REPORT.data['su_' + i] === '1').length;
-  const row = (href, t, st, d, n) => `<tr><td class="l"><a href="#${href}"><b>${t}</b></a></td><td>${st}</td><td>${n}</td><td class="l small muted">${d}</td></tr>`;
-  V().innerHTML = `<div class="sec"><h3>내 보고서</h3><div class="lead">모둠이 쓰는 문서를 한눈에 봐요. 모든 문서는 쓰는 즉시 자동 저장돼요.</div>
-    <div class="tbl-wrap"><table class="tbl"><tr><th>문서</th><th>상태</th><th>진행</th><th>비고</th></tr>
-    ${row('design', '1차시 · 탐구 설계서', PLAN.locked_at ? '<span class="tag ok">제출함</span>' : '<span class="tag wait">작성 중</span>', PLAN.locked_at ? '제출 ' + esc(PLAN.locked_at) : '제출해야 관찰 기록을 시작할 수 있어요', `${dp[0]}/${dp[1]}칸`)}
-    ${row('setup', '2차시 · 실험 세팅', REPORT.data.su_done === '1' ? '<span class="tag ok">완료</span>' : '<span class="tag wait">준비 중</span>', '접시 세팅 체크리스트', `${su}/${SETUP_ITEMS.length}`)}
-    ${row('records', '3차시 · 관찰 기록', recDates().length ? '<span class="tag ok">기록 중</span>' : '<span class="tag wait">시작 전</span>', `사진 ${PHOTOS.length}장`, `${recDates().length}일`)}
-    ${row('report', '6차시 · 결과 보고서', REPORT.submitted_at ? '<span class="tag ok">제출함</span>' : '<span class="tag wait">작성 중</span>', REPORT.submitted_at ? '제출 ' + esc(REPORT.submitted_at) : '', `${rp[0]}/${rp[1]}칸`)}
-    </table></div></div>`;
+  const D = REPORT.data;
+  V().innerHTML = `<div class="sec"><h3>내 활동 현황</h3><div class="lead">모든 활동의 진행 상황이에요. 줄을 누르면 그 활동으로 가요. 모든 내용은 쓰는 즉시 자동 저장돼요.</div>
+    ${STAGES.map(st => `<div class="fl" style="margin-top:14px">${st.n}단계 · 싹틔움 무씨 발아 ${esc(st.t)}</div><div class="tbl-wrap"><table class="tbl"><tr><th style="width:70px">번호</th><th>활동</th><th style="width:110px">상태</th></tr>
+      ${st.items.map(([r, t]) => `<tr style="cursor:pointer" onclick="location.hash='${r}'"><td>${ROUTE_NO[r]}</td><td class="l"><b>${esc(t)}</b></td><td>${itemDone(r) ? '<span class="tag ok">완료</span>' : '<span class="tag wait">진행 전</span>'}</td></tr>`).join('')}</table></div>`).join('')}
+    <div class="kv" style="margin-top:14px"><dt>탐구 설계서</dt><dd>${PLAN.locked_at ? '제출 ' + esc(PLAN.locked_at) : '작성 중'}</dd><dt>관찰</dt><dd>${recDates().length}일 · 사진 ${PHOTOS.length}장</dd><dt>결과 보고서</dt><dd>${REPORT.submitted_at ? '제출 ' + esc(REPORT.submitted_at) : '작성 중'}</dd><dt>AI 활용</dt><dd>${AI.log.length}회</dd></div></div>`;
 };
+
+/* ---------------- 1-1 모둠 구성과 연구 약속 ---------------- */
+const ETHICS = [
+  ['데이터를 지어내거나 고치지 않아요', '빠진 날은 빈칸으로 두고, 실제로 잰 값만 적어요.'],
+  ['개인정보를 지켜요', '실명 대신 별명, 얼굴·이름표가 나온 사진은 올리지 않아요.'],
+  ['AI는 참고만 해요', 'AI 답을 그대로 옮기지 않고, 우리 데이터로 확인한 뒤 우리 말로 써요.'],
+  ['생명과 안전을 존중해요', '씨앗을 함부로 버리지 않고, 곰팡이 접시는 장갑을 끼고 다뤄요.'],
+  ['함께 탐구해요', '역할을 나누고 돌아가며 맡으며, 친구의 의견을 존중해요.'],
+];
+VIEWS.team = function () {
+  const D = REPORT.data, n = ETHICS.filter((_, i) => D['eth_' + i] === '1').length;
+  V().innerHTML = `<div id="designPage" data-ids="sec-members">${docHead({ title: '1-1 모둠 구성과 연구 약속', status: itemDone('team') ? '<span class="tag ok">완료</span>' : '<span class="tag wait">작성 중</span>', done: 0, total: 0, acts: '' })}
+    ${designSections()['sec-members']}
+    <section class="sec"><h3>연구 윤리 약속 <span class="tag ${n === ETHICS.length ? 'ok' : 'wait'}">${n}/${ETHICS.length}</span></h3><div class="lead">모둠원 모두 읽고 함께 약속해요.</div>
+      <div class="check-list">${ETHICS.map(([t, h], i) => `<label class="ck ${D['eth_' + i] === '1' ? 'on' : ''}"><input type="checkbox" data-r="eth_${i}" ${D['eth_' + i] === '1' ? 'checked' : ''}><span><b>${esc(t)}</b><small>${esc(h)}</small></span></label>`).join('')}</div>
+      ${fl('우리 모둠 이름의 뜻이나 탐구 다짐 (선택)')}${rta('team_motto', '예: 새싹연구소 — 작은 씨앗의 변화도 놓치지 않는 꼼꼼한 연구팀', 2)}</section></div>`;
+  $$('.ck input').forEach(c => c.addEventListener('change', () => c.closest('.ck').classList.toggle('on', c.checked)));
+  bindDesign(); $('.prog')?.remove();
+};
+
+/* ---------------- 1-8 AI 설계 점검 · 제출 ---------------- */
+VIEWS.check = function () {
+  const P = PLAN, L = !!P.locked_at, [d, t, ch] = designProgress();
+  const names = { 'sec-members': ['모둠원과 역할', 'team'], 'sec-problem': ['문제 인식', 'problem'], 'sec-hypo': ['가설 설정', 'problem'], 'sec-mat': ['준비물', 'plan'], 'sec-var': ['변인 통제', 'vars'], 'sec-design': ['실험 설계', 'plan'] };
+  const issues = designIssues();
+  const rv = jget('aidz_json', null);
+  V().innerHTML = `${docHead({ title: '1-8 AI 설계 점검 · 제출', status: L ? '<span class="tag ok">제출함</span>' : '<span class="tag wait">점검 중</span>', done: d, total: t,
+      acts: `${L ? '' : '<button class="btn navy" id="submitD">설계서 제출하기</button>'}<button class="btn round" onclick="print()">인쇄 / PDF</button>` })}
+    ${L ? `<div class="tip">설계서를 ${esc(P.locked_at)}에 제출했어요. 이제 <a href="#setup">2단계 실험 세팅</a>으로 가요.</div>` : '<div class="tip">제출하기 전에 <b>① 자동 점검</b>과 <b>② AI 루브릭 점검</b>을 받고, 고친 점을 <b>③ 반영 기록</b>에 적어요. 제출해야 관찰 기록을 시작할 수 있어요.</div>'}
+    <div class="sec"><h3>① 자동 점검 <span class="tag ${issues.length ? 'wait' : 'ok'}">${issues.length ? issues.length + '개 확인 필요' : '모두 통과'}</span></h3>
+      <div class="ck-grid">${Object.entries(ch).map(([id, arr]) => `<a class="ckc ${arr.every(Boolean) ? 'ok' : ''}" href="#${names[id][1]}"><b>${names[id][0]}</b><span>${arr.filter(Boolean).length}/${arr.length}</span></a>`).join('')}</div>
+      ${issues.length ? `<ul class="issues">${issues.map(x => `<li><a href="#${x[1]}">${esc(x[0])}</a></li>`).join('')}</ul>` : ''}</div>
+    <div class="sec"><h3>② AI 루브릭 점검 <span class="mai">AI</span></h3><div class="lead">설계서를 7가지 기준으로 살펴보고, 고칠 곳을 <b>질문</b>으로 알려 줘요. 고친 문장을 대신 써 주지는 않아요.</div>
+      <div class="row"><button class="btn pri" id="aiDesign" ${L ? 'disabled' : ''}>🤖 AI에게 설계서 점검 받기</button><span class="muted small">${aiLine()}</span></div>
+      <div id="aiDzOut">${rv ? designReviewHTML(rv) : ''}</div></div>
+    <div class="sec"><h3>③ 점검 반영 기록</h3><div class="lead">AI와 자동 점검을 보고 <b>무엇을 고쳤는지, 고치지 않았다면 왜인지</b> 적어요. 보고서의 ‘AI 활용’에 쓰여요.</div>
+      ${rta('dz_reflect', '예: AI가 반복 수가 부족하다고 해서 조건마다 접시를 2개로 늘렸다. 측정 기준은 이미 정해서 그대로 두었다.', 3)}</div>
+    <div class="sec"><h3>탐구 설계서 미리보기</h3>${designDocHTML()}</div>`;
+  $('#aiDesign').onclick = async () => {
+    const out = $('#aiDzOut'); out.innerHTML = aiWait('설계서를 읽고 있어요…');
+    try { const r = await askAI('design', { context: planText() });
+      const j = r.fallback ? localDesignReview() : (r.json || { items: [], strengths: [], priority: r.text });
+      if (r.fallback) j._local = true; jset('aidz_json', j); saveRepNow(); out.innerHTML = designReviewHTML(j); }
+    catch (e) { out.innerHTML = `<div class="tip warn">${esc(e.message)}</div>`; }
+  };
+  const sb = $('#submitD'); if (sb) sb.onclick = async () => {
+    if (SAMPLE_MODE) return toast('샘플에서는 제출할 수 없어요.');
+    if (issues.length && !confirm(`자동 점검에서 ${issues.length}개를 확인해야 해요. 그래도 제출할까요?`)) return;
+    if (!confirm(`설계서를 제출할까요? (${d}/${t}칸 작성)\n제출한 뒤에는 고칠 수 없고, 관찰 기록을 시작할 수 있어요.`)) return;
+    await savePlanNow(); await saveRepNow();
+    try { const r = await api('/api/plan/lock', { method: 'POST' }); PLAN = r; ensurePlan(); toast('설계서를 제출했어요. 이제 실험 세팅을 해요!'); route(); }
+    catch (e) { toast(e.message); alert(e.message); }
+  };
+};
+function designIssues() {
+  const P = PLAN, H = P.hypothesis || {}, D = P.design || {}, out = [];
+  if (!filled(P.question)) out.push(['탐구 질문을 적어요.', 'problem']);
+  else if (P.variable && !P.question.includes(P.variable.replace(/의?\s*양$/, ''))) out.push(['탐구 질문에 조작변인(' + P.variable + ')이 드러나지 않아요.', 'problem']);
+  if (!filled(H.ifPart) || !filled(H.thenPart)) out.push(['가설을 “만약 ~하면 ~할 것이다”로 완성해요.', 'problem']);
+  if (!filled(H.reason)) out.push(['가설의 근거를 적어요.', 'problem']);
+  if (P.conditions.length < 2) out.push(['조건이 2개 이상이어야 해요.', 'vars']);
+  if (P.conditions.filter(c => c.isBase).length !== 1) out.push(['기준 조건을 하나만 골라요.', 'vars']);
+  if (P.conditions.some(c => !filled(c.name))) out.push(['이름이 빈 조건이 있어요.', 'vars']);
+  (P.ctrl || []).filter(c => c.on && clashes(c.name)).forEach(c => out.push([`통제변인 ‘${c.name}’이(가) 조작변인과 겹쳐요.`, 'vars']));
+  if ((P.ctrl || []).filter(c => c.on).length < 3) out.push(['통제변인을 3개 이상 정해요.', 'vars']);
+  if (!(P.dep || []).length) out.push(['종속변인을 하나 이상 골라요.', 'vars']);
+  if (!filled(P.depHow)) out.push(['‘싹 텄다’의 기준과 길이 재는 방법을 정해요.', 'vars']);
+  if ((Number(P.seedsPerDish) || 0) < 10) out.push(['접시 하나의 씨앗을 10알 이상으로 하면 결과가 덜 흔들려요.', 'plan']);
+  if (!filled(D.startDate)) out.push(['씨앗 놓는 날을 정해요.', 'plan']);
+  if (!P.conditions.every(c => c.water != null) && P.waterRule.base == null) out.push(['날마다 줄 물의 양을 정해요.', 'plan']);
+  if (!filled(P.exclude)) out.push(['분석에서 뺄 데이터 기준을 미리 정해요.', 'plan']);
+  if (!filled(D.safety)) out.push(['안전과 위생 수칙을 적어요.', 'plan']);
+  return out;
+}
+function designDocHTML() {
+  const P = PLAN, H = P.hypothesis, D = P.design;
+  return `<div class="docprev"><div class="kv"><dt>모둠</dt><dd>${esc(ME.group.nickname)} — ${P.members.filter(m => m.name).map(m => esc(m.name) + '(' + esc(m.role) + ')').join(', ') || '–'}</dd>
+    <dt>탐구 질문</dt><dd><b>${esc(P.question || '–')}</b></dd><dt>가설</dt><dd>${esc(H.ifPart || '')} ${esc(H.thenPart || '')}<div class="small muted">근거: ${esc(H.reason || '–')}</div></dd>
+    <dt>조작변인</dt><dd>${esc(P.variable || '–')} : ${P.conditions.map(c => esc(c.name) + (c.water != null ? ` ${c.water}mL` : '') + (c.isBase ? ' <span class="tag base">기준</span>' : '')).join(' · ')}</dd>
+    <dt>종속변인</dt><dd>${(P.dep || []).map(k => DEP[k]?.[0]).join(', ') || '–'}<div class="small muted">${esc(P.depHow || '')}</div></dd>
+    <dt>통제변인</dt><dd>${(P.ctrl || []).filter(c => c.on && c.name).map(c => esc(c.name)).join(', ') || '–'}</dd>
+    <dt>규모</dt><dd>조건 ${P.conditions.length} × 접시 ${D.dishes || 1} × 씨앗 ${P.seedsPerDish || '–'}알 · ${D.startDate ? fmtDate(D.startDate) : '–'}부터 ${D.days || '–'}일</dd>
+    <dt>과정</dt><dd><ol style="margin:0;padding-left:18px">${(D.procedure || []).filter(filled).map(x => `<li>${esc(x)}</li>`).join('')}</ol></dd>
+    <dt>측정</dt><dd>${esc(D.measure || '–')}</dd><dt>제외 기준</dt><dd>${esc(P.exclude || '–')}</dd><dt>안전</dt><dd>${esc(D.safety || '–')}</dd></div></div>`;
+}
+function layoutSVG() {
+  const P = PLAN, reps = Math.max(1, Math.min(5, Number(P.design?.dishes) || 1)), conds = P.conditions, n = conds.length;
+  if (!n) return '';
+  const w = 120, h = 86, gx = 18, gy = 16, W = Math.max(360, reps * (w + gx) + 120), H = n * (h + gy) + 30;
+  const seeds = Math.min(30, Number(P.seedsPerDish) || 10), cols = Math.ceil(Math.sqrt(seeds * 1.5));
+  return `<svg viewBox="0 0 ${W} ${H}" class="layout" role="img" aria-label="접시 배치도">${conds.map((c, i) => `<g>
+    <text x="0" y="${i * (h + gy) + h / 2 + 5}" font-size="13" font-weight="700" fill="${condColor(i)}">${esc((c.name || (i + 1) + '번').slice(0, 7))}</text>
+    ${Array.from({ length: reps }, (_, k) => { const x = 100 + k * (w + gx), y = i * (h + gy);
+      const dots = Array.from({ length: seeds }, (_, j) => `<circle cx="${x + 12 + (j % cols) * ((w - 24) / Math.max(1, cols - 1))}" cy="${y + 26 + Math.floor(j / cols) * 12}" r="2.6" fill="#8b5e34"/>`).join('');
+      return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="#f6faff" stroke="${condColor(i)}" stroke-width="2"/>${dots}<text x="${x + w / 2}" y="${y + h - 8}" text-anchor="middle" font-size="10.5" fill="#33415c">${esc((c.name || '').slice(0, 5))}-${k + 1}${c.water != null ? ' · ' + c.water + 'mL' : ''}</text>`; }).join('')}</g>`).join('')}
+    <text x="100" y="${H - 6}" font-size="11" fill="#5c6b84">씨앗 ${seeds}알/접시 · 모든 접시를 같은 장소에 나란히 · 자리를 날마다 바꾸지 않아요</text></svg>`;
+}
 
 /* =====================================================================
    1차시 탐구 설계서
@@ -347,59 +511,49 @@ function designProgress() {
 }
 function refreshDesignMeta() {
   if (!$('#designPage')) return;
-  const [d, t, ch] = designProgress(); setProg(d, t);
+  const [, , ch] = designProgress(), ids = ($('#designPage').dataset.ids || '').split(',').filter(Boolean);
+  if (ids.length) { const all = ids.flatMap(id => ch[id]); setProg(all.filter(Boolean).length, all.length); }
   $$('.sec-chips a').forEach(a => { const c = ch[a.getAttribute('href').slice(1)]; a.classList.toggle('ok', !!c && c.every(Boolean)); });
   const sb = $('#sumbox'); if (sb) sb.innerHTML = designSummary();
+  const ly = $('#layout'); if (ly) ly.innerHTML = layoutSVG();
 }
 function designSummary() {
   const P = PLAN, D = P.design, n = P.conditions.length, dishes = n * (Number(D.dishes) || 1), seeds = dishes * (Number(P.seedsPerDish) || 0);
   let end = '–'; if (D.startDate && D.days) { const t = new Date(D.startDate + 'T00:00:00'); t.setDate(t.getDate() + Number(D.days)); end = fmtDate(t.toISOString().slice(0, 10)); }
   return `<div>조건 수<b>${n}개</b></div><div>필요한 접시<b>${dishes}개</b></div><div>필요한 씨앗<b>${seeds}알</b></div><div>관찰 끝나는 날<b>${end}</b></div>`;
 }
-VIEWS.design = function () {
-  const P = PLAN, L = !!P.locked_at, [d, t, ch] = designProgress();
-  const secs = [['sec-members', '모둠원'], ['sec-problem', '문제 인식'], ['sec-hypo', '가설 설정'], ['sec-mat', '준비물'], ['sec-var', '변인 통제'], ['sec-design', '실험 설계']];
-  const W = isWaterVar(), unit = P.unit || '';
-  V().innerHTML = `<div id="designPage">
-  ${docHead({ title: '탐구 설계서', status: L ? '<span class="tag ok">제출함</span>' : '<span class="tag wait">작성 중</span>', done: d, total: t,
-    acts: `${L ? '' : '<button class="btn navy" id="submitD">제출하기</button>'}<button class="btn round" onclick="print()">인쇄 / PDF</button>` })}
-  ${L ? `<div class="tip">설계서를 ${esc(P.locked_at)}에 제출했어요. 이제 <a href="#setup">실험 세팅</a>을 하고 관찰을 시작해요. 고쳐야 하면 선생님께 말씀드려요.</div>` :
-    '<div class="tip">모둠이 함께 의논하며 써요. 쓰는 즉시 자동 저장되고, <b>제출하기</b>를 눌러야 관찰 기록을 시작할 수 있어요. 제출한 뒤에는 고칠 수 없어요.</div>'}
-  <nav class="sec-chips">${secs.map(([id, n]) => `<a href="#${id}" class="${ch[id].every(Boolean) ? 'ok' : ''}">${n}</a>`).join('')}</nav>
-
-  <section class="sec" id="sec-members"><h3>1. 모둠원</h3><div class="lead">함께 탐구할 친구와 맡을 역할을 정해요. 역할은 날마다 돌아가며 맡아도 좋아요.</div>
+function designSections() {
+  const P = PLAN, L = !!P.locked_at, W = isWaterVar(), unit = P.unit || '';
+  return {
+    'sec-members': `<section class="sec" id="sec-members"><h3>모둠원과 역할</h3><div class="lead">함께 탐구할 친구와 맡을 역할을 정해요. 역할은 날마다 돌아가며 맡아도 좋아요.</div>
     <div class="ed-head mem"><span>이름</span><span>역할</span><span>맡은 일</span><span></span></div>
     ${P.members.map((m, i) => `<div class="ed-row mem">${pin(`members.${i}.name`, 'placeholder="이름 또는 번호"')}
       <select class="in" data-p="members.${i}.role" ${DIS()}>${ROLES.map(r => `<option ${m.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>
       <span class="task">${pin(`members.${i}.task`, 'placeholder="예: 날마다 싹 튼 수 세기, 사진 찍기"')}</span>${xbtn(`data-del="members.${i}"`)}</div>`).join('')}
     ${L ? '' : '<button class="addrow" data-add="members">+ 모둠원 추가</button>'}
     <div class="fh" style="margin-top:8px">역할 예: 모둠장(진행·시간 관리) · 기록(입력) · 측정(길이 재기) · 사진 · 물 관리 · 자료 조사</div>
-  </section>
-
-  <section class="sec" id="sec-problem"><h3>2. 문제 인식</h3><div class="lead">무엇을 보고 궁금해졌는지에서 출발해요.</div>
+  </section>`,
+    'sec-problem': `<section class="sec" id="sec-problem"><h3>① 문제 인식</h3><div class="lead">무엇을 보고 궁금해졌는지에서 출발해요.</div>
     ${fl('관찰한 현상이나 경험', '예: 화분에 물을 너무 많이 줬더니 싹이 잘 안 났다, 콩나물은 어두운 곳에서 키운다')}${pta('problem.observe', '내가 보거나 겪은 일을 적어요')}
     ${fl('궁금한 점', '관찰에서 생긴 궁금증을 자유롭게')}${pta('problem.wonder', '왜 그럴까? ~하면 어떻게 될까?')}
     ${fl('탐구 질문', '“○○에 따라 무씨의 △△은(는) 어떻게 달라질까?” 꼴로 쓰면 변인이 잘 드러나요')}${pin('question', 'placeholder="예: 물의 양에 따라 무씨의 발아율과 뿌리 길이는 어떻게 달라질까?"')}
     ${L ? '' : '<button class="helper" id="helpQ">✨ 변인으로 질문 문장 만들어 보기</button>'}
     ${fl('이 탐구가 왜 의미 있을까? (선택)')}${pta('problem.why', '예: 텃밭에서 씨앗을 뿌릴 때 물을 얼마나 줘야 할지 알 수 있다', 2)}
-  </section>
-
-  <section class="sec" id="sec-hypo"><h3>3. 가설 설정</h3><div class="lead">탐구 질문에 대한 잠정적인 답이에요. 실험으로 확인할 수 있게 써요.</div>
+  </section>`,
+    'sec-hypo': `<section class="sec" id="sec-hypo"><h3>② 가설 설정</h3><div class="lead">탐구 질문에 대한 잠정적인 답이에요. 실험으로 확인할 수 있게 써요.</div>
     <div class="grid2"><div>${fl('만약 ~하면 (조작변인)')}${pin('hypothesis.ifPart', 'placeholder="예: 물의 양이 보통보다 많거나 적으면"')}</div>
       <div>${fl('~할 것이다 (종속변인)')}${pin('hypothesis.thenPart', 'placeholder="예: 발아율이 낮고 뿌리가 짧을 것이다"')}</div></div>
     ${fl('가설의 근거', '배경지식, 경험, 조사한 자료를 바탕으로')}${pta('hypothesis.reason', '예: 씨앗이 싹 트려면 물이 필요하지만 물이 너무 많으면 공기가 부족하다고 배웠다')}
     ${fl('예상 결과', '조건마다 어떤 결과가 나올지, 그래프를 그린다면 어떤 모양일지')}${pta('hypothesis.predict', '예: 보통 > 적게 > 많이 순으로 뿌리가 길 것이다')}
     <div class="tip">가설은 틀려도 괜찮아요. 데이터로 <b>지지되는지 아닌지</b>를 확인하는 것이 탐구예요.</div>
-  </section>
-
-  <section class="sec" id="sec-mat"><h3>4. 준비물</h3><div class="lead">무씨 키우기에 필요한 것을 미리 넣어 두었어요. 준비되면 체크하고, 수량과 용도는 우리 실험에 맞게 고쳐요.</div>
+  </section>`,
+    'sec-mat': `<section class="sec" id="sec-mat"><h3>① 준비물</h3><div class="lead">무씨 키우기에 필요한 것을 미리 넣어 두었어요. 준비되면 체크하고, 수량과 용도는 우리 실험에 맞게 고쳐요.</div>
     <div class="ed-head mat"><span>✓</span><span>준비물</span><span>수량</span><span>용도</span><span></span></div>
     ${P.materials.map((m, i) => `<div class="ed-row mat ${m.have ? '' : 'off'}"><input type="checkbox" data-p="materials.${i}.have" ${m.have ? 'checked' : ''} ${DIS()}>
       ${pin(`materials.${i}.name`)}<span class="qty">${pin(`materials.${i}.qty`, 'placeholder="수량"')}</span><span class="use">${pin(`materials.${i}.use`, 'placeholder="어디에 쓰나요?"')}</span>${xbtn(`data-del="materials.${i}"`)}</div>`).join('')}
     ${L ? '' : '<button class="addrow" data-add="materials">+ 준비물 추가</button>'}
-  </section>
-
-  <section class="sec" id="sec-var"><h3>5. 변인 통제</h3><div class="lead">공정한 실험은 <b>한 가지만 바꾸고</b>, 나머지는 모두 같게 하는 거예요.</div>
+  </section>`,
+    'sec-var': `<section class="sec" id="sec-var"><h3>변인 통제</h3><div class="lead">공정한 실험은 <b>한 가지만 바꾸고</b>, 나머지는 모두 같게 하는 거예요.</div>
     ${fl('조작변인 (일부러 바꾸는 것)')}
     <div class="grid2"><div><select class="in" id="varPreset" ${DIS()}>${Object.keys(VAR_PRESETS).map(k => `<option ${P.variable === k ? 'selected' : ''}>${k}</option>`).join('')}<option value="__" ${VAR_PRESETS[P.variable] ? '' : 'selected'}>직접 입력</option></select></div>
       <div class="grid2" style="gap:8px">${pin('variable', 'placeholder="조작변인 이름"')}${pin('unit', 'placeholder="단위 (예: mL)"')}</div></div>
@@ -423,9 +577,8 @@ VIEWS.design = function () {
       return `<div class="ed-row ctl ${c.on ? '' : 'off'}"><input type="checkbox" data-p="ctrl.${i}.on" ${c.on ? 'checked' : ''} ${DIS()}>
       <span>${pin(`ctrl.${i}.name`)}${clash && c.on ? '<div class="fh" style="color:#b45309;margin:2px 0 0">⚠ 조작변인과 겹쳐요. 체크를 풀어요.</div>' : ''}</span><span class="how">${pin(`ctrl.${i}.how`)}</span>${xbtn(`data-del="ctrl.${i}"`)}</div>`; }).join('')}
     ${L ? '' : '<button class="addrow" data-add="ctrl">+ 통제변인 추가</button>'}
-  </section>
-
-  <section class="sec" id="sec-design"><h3>6. 실험 설계</h3><div class="lead">언제, 어디서, 몇 개로, 어떤 순서로 할지 정해요.</div>
+  </section>`,
+    'sec-design': `<section class="sec" id="sec-design"><h3>② 실험 설계</h3><div class="lead">언제, 어디서, 몇 개로, 어떤 순서로 할지 정해요.</div>
     <div class="grid3">
       <div>${fl('씨앗 놓는 날 (0일차)')}${pin('design.startDate', 'type="date"')}</div>
       <div>${fl('관찰 기간 (일)')}${pin('design.days', 'type="number" min="1" max="30"')}</div>
@@ -435,6 +588,7 @@ VIEWS.design = function () {
       <div>${fl('관찰·물 주는 시각')}${pin('design.time', 'placeholder="예: 매일 아침 8:30"')}</div>
     </div>
     <div class="sumbox" id="sumbox">${designSummary()}</div>
+    ${fl('접시 배치도 (자동)', '조건 × 반복만큼 접시를 나란히 둬요. 라벨에 이 이름을 그대로 써요.')}<div id="layout">${layoutSVG()}</div>
     <div class="tip">씨앗 수가 너무 적으면 한두 개의 차이에도 결과가 크게 흔들려요. 접시 하나에 <b>10알 이상</b>을 권해요.</div>
 
     ${fl('물 주기 규칙', '모든 양은 직접 정해요. 실제로 준 양은 날마다 기록해요.')}
@@ -452,9 +606,23 @@ VIEWS.design = function () {
     ${fl('측정·기록 방법', '무엇을, 무엇으로, 몇 번 잴지')}${pta('design.measure', '예: 매일 싹 튼 수를 세고, 싹 튼 씨앗의 뿌리를 실과 자로 0.1cm 단위까지 잰다. 온습도계 값을 적고 접시마다 사진을 찍는다.')}
     ${fl('분석에서 뺄 데이터 기준', '실험 전에 미리 정해야 공정해요')}${pta('exclude', '예: 곰팡이가 접시의 절반 이상 덮은 경우, 바닥지가 완전히 마른 경우', 2)}
     ${fl('안전과 위생')}${pta('design.safety', '예: 곰팡이가 핀 접시는 맨손으로 만지지 않고, 실험 뒤 손을 씻는다. 남은 씨앗은 먹지 않는다.', 2)}
-  </section></div>`;
+  </section>`
+  };
+}
+// 설계 단계 한 화면: 제목 + 진행률 + 고른 섹션
+function designPage(route, ids, title, lead) {
+  const P = PLAN, L = !!P.locked_at, [, , ch] = designProgress(), S2 = designSections();
+  const all = ids.flatMap(id => ch[id]), d = all.filter(Boolean).length;
+  V().innerHTML = `<div id="designPage" data-ids="${ids.join(',')}">
+  ${docHead({ title: `${ROUTE_NO[route]} ${title}`, status: L ? '<span class="tag ok">설계서 제출함</span>' : '<span class="tag wait">작성 중</span>', done: d, total: all.length,
+    acts: `<a class="btn round" href="#check">설계서 전체 보기</a>` })}
+  <div class="tip">${lead} ${L ? `<br><b>설계서를 ${esc(P.locked_at)}에 제출했어요.</b> 고쳐야 하면 선생님께 말씀드려요.` : '쓰는 즉시 자동 저장돼요.'}</div>
+  ${ids.map(id => S2[id]).join('\n')}</div>`;
   bindDesign();
-};
+}
+VIEWS.problem = () => designPage('problem', ['sec-problem', 'sec-hypo'], '문제 인식과 가설', '관찰에서 궁금증을 찾고, 실험으로 확인할 수 있는 <b>탐구 질문</b>과 <b>가설</b>을 세워요. <a href="#tutor">AI 문답 튜터</a>와 먼저 이야기해 보면 좋아요.');
+VIEWS.vars = () => designPage('vars', ['sec-var'], '변인 통제', '공정한 실험의 핵심이에요. <b>한 가지만 바꾸고(조작변인)</b>, 결과를 <b>재고(종속변인)</b>, 나머지는 <b>모두 같게(통제변인)</b> 해요.');
+VIEWS.plan = () => designPage('plan', ['sec-mat', 'sec-design'], '준비물과 실험 설계', '무엇으로, 언제, 어디서, 몇 개로, 어떤 순서로 할지 정해요. 아래에 접시 배치도가 자동으로 그려져요.');
 function bindDesign() {
   const v = V();
   v.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
@@ -492,13 +660,6 @@ function bindDesign() {
     if (filled(PLAN.question) && !confirm('지금 적은 탐구 질문을 바꿀까요?\n\n' + q)) return;
     PLAN.question = q; planDirty(); rerender();
   };
-  const sb = $('#submitD'); if (sb) sb.onclick = async () => {
-    const [d, t] = designProgress();
-    if (!confirm(`설계서를 제출할까요? (${d}/${t}칸 작성)\n제출한 뒤에는 고칠 수 없고, 관찰 기록을 시작할 수 있어요.`)) return;
-    await savePlanNow();
-    try { const r = await api('/api/plan/lock', { method: 'POST' }); PLAN = r; ensurePlan(); toast('설계서를 제출했어요. 이제 실험 세팅을 해요!'); route(); }
-    catch (e) { toast(e.message); alert(e.message); }
-  };
 }
 function rerender() { const y = scrollY; route(); scrollTo(0, y); }
 
@@ -510,7 +671,7 @@ VIEWS.setup = function () {
   const D = REPORT.data, n = SETUP_ITEMS.filter((_, i) => D['su_' + i] === '1').length, sub = !!REPORT.submitted_at;
   const sd = PLAN.design.startDate || todayKST();
   const pics = PHOTOS.filter(p => p.date === sd);
-  V().innerHTML = `${docHead({ title: '실험 세팅', status: D.su_done === '1' ? '<span class="tag ok">완료</span>' : '<span class="tag wait">준비 중</span>', done: n, total: SETUP_ITEMS.length,
+  V().innerHTML = `${docHead({ title: '2-1 실험 세팅', status: D.su_done === '1' ? '<span class="tag ok">완료</span>' : '<span class="tag wait">준비 중</span>', done: n, total: SETUP_ITEMS.length,
       acts: `<button class="btn navy" id="suDone" ${n < SETUP_ITEMS.length || D.su_done === '1' ? 'disabled' : ''}>세팅 완료</button>` })}
     <div class="sec"><h3>우리 모둠 세팅 요약</h3><div class="lead">설계서에서 정한 대로 세팅해요.</div>
       <div class="tbl-wrap"><table class="tbl"><tr><th>조건</th>${isWaterVar() ? '' : `<th>설정값</th>`}<th>처음 적실 물</th><th>씨앗 수</th><th>접시 수</th></tr>
@@ -527,7 +688,7 @@ VIEWS.setup = function () {
   bindPhotos();
 };
 function needDesign(what) {
-  V().innerHTML = `<div class="sec"><h3>${esc(what)}</h3><div class="tip warn" style="margin-top:10px"><b>탐구 설계서를 먼저 제출</b>해야 ${esc(what)}을(를) 할 수 있어요.</div><a class="btn pri" href="#design">탐구 설계서로 가기</a></div>`;
+  V().innerHTML = `<div class="sec"><h3>${esc(what)}</h3><div class="tip warn" style="margin-top:10px"><b>탐구 설계서를 먼저 제출</b>해야 ${esc(what)}을(를) 할 수 있어요.</div><a class="btn pri" href="#check">1-8 설계 점검 · 제출로 가기</a></div>`;
 }
 
 /* =====================================================================
@@ -538,11 +699,11 @@ const QTAGS = ['뿌리가 나옴', '뿌리털 보임', '떡잎이 벌어짐', '�
 let DRAFT = {};
 VIEWS.records = function () {
   if (!PLAN.locked_at) return needDesign('관찰 기록');
-  const date = new URLSearchParams(location.hash.split('?')[1] || '').get('d') || todayKST();
+  const date = new URLSearchParams(location.hash.split('?')[1] || '').get('d') || (SAMPLE_MODE && recDates().length ? recDates().slice(-1)[0] : todayKST());
   const prevDate = recDates().filter(d => d < date).pop();
   const envSrc = RECORDS.find(r => r.date === date)?.extra || {};
   DRAFT = { date, env: { time: envSrc.time || '', temp: envSrc.temp ?? '', hum: envSrc.hum ?? '' } };
-  V().innerHTML = `<div class="sec"><div class="doc-head"><h1>관찰 기록</h1><div class="acts"><a class="btn round" href="#data">데이터 표 보기</a></div></div>
+  V().innerHTML = `<div class="sec"><div class="doc-head"><h1>2-2 관찰 기록</h1><div class="acts"><a class="btn round" href="#data">데이터 표 보기</a></div></div>
       <div class="lead">날짜를 고르고 조건(접시)마다 오늘 관찰한 것을 적어요. 같은 날짜를 다시 저장하면 고쳐져요.</div>
       <div class="dbar" style="margin-top:10px"><span class="dnum">${dLabel(date)}</span><input class="in" type="date" id="dpick" value="${date}" style="max-width:180px"><span class="muted">${wday(date)}요일</span>
         <span style="flex:1"></span><button class="btn sm" id="prevD">← 전날</button><button class="btn sm" id="todayD">오늘</button><button class="btn sm" id="nextD">다음날 →</button></div></div>
@@ -684,7 +845,7 @@ VIEWS.photos = function () {
   const list = PHOTOS.filter(p => (!photoF.dates.size || photoF.dates.has(p.date)) && (!photoF.conds.size || photoF.conds.has(p.cond_id)));
   const byDate = {}; list.forEach(p => (byDate[p.date] ||= []).push(p));
   const day = todayKST();
-  V().innerHTML = `<div class="sec"><div class="doc-head"><h1>사진 기록</h1></div><div class="lead">우리 모둠 사진만 보여요. 자를 옆에 두고 위에서 찍어요.</div>
+  V().innerHTML = `<div class="sec"><div class="doc-head"><h1>2-3 사진 기록</h1><div class="acts"><a class="btn round" href="#aiphoto">🤖 AI 사진 판독</a></div></div><div class="lead">우리 모둠 사진만 보여요. 자를 옆에 두고 위에서 찍어요.</div>
       ${PLAN.locked_at ? `<div style="margin-top:8px">${fl('사진 날짜')}<input class="in" type="date" id="phDate" value="${day}" style="max-width:200px"></div>${photoUploader(day)}` : '<div class="tip warn">설계서를 제출하면 사진을 올릴 수 있어요.</div>'}</div>
     <div class="sec"><div class="filter"><b>날짜</b><div class="chips" id="fd"><button class="chip ${!photoF.dates.size ? 'on' : ''}" data-v="">전체</button>${dates.map(d => `<button class="chip ${photoF.dates.has(d) ? 'on' : ''}" data-v="${d}">${dLabel(d)} · ${fmtDate(d)}</button>`).join('')}</div>
       <b>조건</b><div class="chips" id="fc"><button class="chip ${!photoF.conds.size ? 'on' : ''}" data-v="">전체</button>${PLAN.conditions.map(c => `<button class="chip ${photoF.conds.has(c.id) ? 'on' : ''}" data-v="${c.id}">${esc(c.name)}</button>`).join('')}</div></div>
@@ -706,7 +867,7 @@ VIEWS.data = function () {
   const dates = recDates();
   const rows = RECORDS.map(r => { const ci = PLAN.conditions.findIndex(c => c.id === r.cond_id); return { r, ci }; });
   const last = dates[dates.length - 1];
-  V().innerHTML = `<div class="sec"><div class="doc-head"><h1>데이터 표</h1><div class="acts"><button class="btn round" id="csv">CSV 내려받기</button><button class="btn round" onclick="print()">인쇄</button></div></div>
+  V().innerHTML = `<div class="sec"><div class="doc-head"><h1>3-1 데이터 표</h1><div class="acts"><button class="btn round" id="csv">CSV 내려받기</button><button class="btn round" onclick="print()">인쇄</button></div></div>
       <div class="lead">관찰 기록을 표로 모았어요. 제외 표시한 줄은 통계에서 빠져요. 스프레드시트에서 열려면 CSV로 내려받아요.</div></div>
     ${dates.length ? `<div class="sec"><h3>조건별 요약 <span class="tag">${dLabel(last)} 기준</span></h3><div class="lead">가장 마지막 기록 날짜의 값이에요.</div>
       <div class="tbl-wrap"><table class="tbl"><tr><th>조건</th><th>놓은 씨앗</th><th>싹 튼 수</th><th>발아율</th><th>뿌리 n</th><th>평균 뿌리 (cm)</th><th>SD</th>${depOn('stem') ? '<th>평균 줄기 (cm)</th>' : ''}<th>떡잎 전개율</th><th>준 물 합계</th></tr>
@@ -745,7 +906,7 @@ VIEWS.graphs = function () {
   if (!recDates().length) { V().innerHTML = '<div class="sec"><h3>그래프</h3><p class="muted">아직 기록이 없어요.</p></div>'; return; }
   const g = (m, y, fine) => { const s = seriesFor(m); return lineChart({ xs: s.xs, series: s.series, yLabel: y, fine }); };
   const temp = recDates().map(d => RECORDS.find(r => r.date === d && r.extra?.temp != null)?.extra.temp ?? null);
-  V().innerHTML = `<div class="sec"><div class="doc-head"><h1>그래프</h1><div class="acts"><button class="btn round" onclick="print()">인쇄</button></div></div><div class="lead">가로축은 씨앗을 놓은 날부터 지난 날(일차)이에요. 제외 표시한 기록은 빠져요.</div></div>
+  V().innerHTML = `<div class="sec"><div class="doc-head"><h1>3-2 그래프</h1><div class="acts"><button class="btn round" onclick="print()">인쇄</button></div></div><div class="lead">가로축은 씨앗을 놓은 날부터 지난 날(일차)이에요. 제외 표시한 기록은 빠져요.</div></div>
     <div class="charts2">
       <div class="sec"><h3>발아율 변화</h3><div class="lead">날마다 누적으로 센 싹 튼 비율</div>${g('germ', '발아율 (%)', 0)}</div>
       <div class="sec"><h3>평균 뿌리 길이 변화</h3><div class="lead">점은 평균, 세로 막대는 95% 신뢰구간</div>${g('root', '평균 뿌리 길이 (cm)', 0.1)}</div>
@@ -777,7 +938,7 @@ VIEWS.stats = function () {
   if (!ST.date || !dates.includes(ST.date)) ST.date = dates[dates.length - 1];
   const tabs = [['compare', '조건 비교 (길이)'], ['germ', '발아 분석'], ['speed', '생장 속도'], ['desc', '용어 도움말']];
   let body = { compare: statCompare, germ: statGerm, speed: statSpeed, desc: statHelp }[ST.tab](dates);
-  V().innerHTML = `<div class="sec"><div class="doc-head"><h1>통계 분석</h1><div class="acts"><button class="btn round" onclick="print()">인쇄</button></div></div>
+  V().innerHTML = `<div class="sec"><div class="doc-head"><h1>3-3 통계 분석</h1><div class="acts"><button class="btn round" onclick="print()">인쇄</button></div></div>
       <div class="lead">컴퓨터는 계산만 해요. <b>무엇을 뜻하는지는 여러분이 판단</b>해서 아래 해석 질문에 써요. 제외 표시한 기록은 빠져요.</div>
       <div class="tabs" style="margin-top:12px">${tabs.map(([k, t]) => `<button class="tab ${ST.tab === k ? 'on' : ''}" data-t="${k}">${t}</button>`).join('')}</div>${body}</div>
     <div class="sec"><h3>통계 해석 질문</h3><div class="lead">보고서의 ‘통계 해석’에 함께 저장돼요. 숫자를 근거로 직접 써요.</div>
@@ -882,15 +1043,16 @@ VIEWS.report = function () {
   const ov = `<div class="kv" style="margin-top:6px"><dt>탐구 질문</dt><dd>${esc(P.question || '–')}</dd><dt>가설</dt><dd>${esc(H.ifPart || '')} ${esc(H.thenPart || '') || '–'}</dd>
     <dt>조작변인</dt><dd>${esc(P.variable || '–')} — ${P.conditions.map(c => esc(c.name) + (c.isBase ? '(기준)' : '')).join(', ')}</dd><dt>종속변인</dt><dd>${(P.dep || []).map(k => DEP[k]?.[0]).filter(Boolean).join(', ') || '–'}</dd>
     <dt>통제변인</dt><dd>${esc((P.ctrl || []).filter(c => c.on && c.name).map(c => c.name).join(', ') || '–')}</dd><dt>실험 기간</dt><dd>${P.design.startDate ? fmtDate(P.design.startDate) : '–'}부터 ${P.design.days || '–'}일 · 기록 ${recDates().length}일</dd></div>`;
-  V().innerHTML = `<div id="reportPage">${docHead({ title: '결과 보고서', status: sub ? '<span class="tag ok">제출함</span>' : '<span class="tag wait">작성 중</span>', done: d, total: t,
+  V().innerHTML = `<div id="reportPage">${docHead({ title: '4-1 결과 보고서', status: sub ? '<span class="tag ok">제출함</span>' : '<span class="tag wait">작성 중</span>', done: d, total: t,
       acts: `${sub ? '' : '<button class="btn navy" id="submitR">제출하기</button>'}<button class="btn round" onclick="print()">인쇄 / PDF</button>` })}
     ${sub ? `<div class="tip">보고서를 ${esc(REPORT.submitted_at)}에 제출했어요. 고쳐야 하면 선생님께 말씀드려요.</div>` : ''}
     <nav class="sec-chips">${REPORT_SECTIONS.map(([id, tt, qs]) => `<a href="#${id}" class="${qs.filter(q => q[0] !== 'ai_use').every(q => filled(REPORT.data[q[0]])) ? 'ok' : ''}">${tt}</a>`).join('')}</nav>
     ${REPORT_SECTIONS.map(([id, tt, qs], si) => `<section class="sec" id="${id}"><h3>${si + 1}. ${tt}</h3>
       ${id === 'rs1' ? `<div class="lead">설계서에서 가져온 내용이에요.</div>${ov}` : ''}${id === 'rs2' ? `<div class="lead">마지막 기록 날짜의 핵심 수치예요. <a href="#graphs">그래프</a> · <a href="#data">데이터 표</a></div>${keyTable}` : ''}
-      ${id === 'rs3' ? '<div class="lead"><a href="#stats">통계 분석</a> 화면에서 쓴 답이 여기에 함께 보여요.</div>' : ''}
+      ${id === 'rs3' ? '<div class="lead"><a href="#stats">통계 분석</a> 화면에서 쓴 답이 여기에 함께 보여요.</div>' : ''}${id === 'rs4' ? '<div class="lead"><a href="#interp">3-5 분석과 해석</a>에서 쓴 답이 이어져요.</div>' : ''}${id === 'rs6' ? '<div class="lead"><a href="#aifb">4-2 AI 보고서 피드백</a>을 받고 제출해요.</div>' : ''}
       ${qs.map(([k, q, h]) => `${fl(q, esc(h || ''))}${rta(k, '', 4)}`).join('')}</section>`).join('')}</div>`;
   const sb = $('#submitR'); if (sb) sb.onclick = async () => {
+    if (SAMPLE_MODE) return toast('샘플에서는 제출할 수 없어요.');
     const [d2, t2] = reportProgress();
     if (!confirm(`보고서를 제출할까요? (${d2}/${t2}칸 작성)\n제출한 뒤에는 고칠 수 없어요.`)) return;
     await saveRepNow();
@@ -898,4 +1060,4 @@ VIEWS.report = function () {
   };
 };
 
-boot().catch(e => { V().innerHTML = `<div class="sec"><p>${esc(e.message)}</p><a class="btn" href="./">처음으로</a></div>`; });
+// boot() 는 student.html 맨 끝에서 불러요 (student-x.js, sample.js 를 먼저 읽은 뒤)

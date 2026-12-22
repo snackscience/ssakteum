@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>무씨 발아 탐구 · 싹·틔·움</title>
-<link rel="stylesheet" href="app.css?v=3">
+<link rel="stylesheet" href="app.css?v=5">
 </head>
 <body>
 <div class="shell">
@@ -13,15 +13,22 @@
     </a>
     <nav class="rail-nav">
       <a class="ri" id="riHome" href="#home"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>처음</a>
-      <a class="ri" id="riNow" href="#home"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg></span>이번 차시</a>
+      <a class="ri" id="riNow" href="#home"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg></span>지금 할 일</a>
+      <div class="ri-sep"></div>
+      <a class="ri st" data-st="1" href="#team"><span class="ico num">1</span>설계</a>
+      <a class="ri st" data-st="2" href="#setup"><span class="ico num">2</span>수집</a>
+      <a class="ri st" data-st="3" href="#data"><span class="ico num">3</span>분석</a>
+      <a class="ri st" data-st="4" href="#report"><span class="ico num">4</span>보고</a>
+      <div class="ri-sep"></div>
       <button class="ri" id="riMenu"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg></span>메뉴</button>
     </nav>
-    <div class="rail-foot"><span id="railStep">– / 6 차시</span></div>
+    <div class="rail-foot"><span id="railStep">– / 4 단계</span></div>
   </aside>
   <div class="appwrap">
     <header class="appbar">
-      <div class="ttl">무씨 발아 탐구</div>
+      <div class="ttl">싹틔움 · 무씨 발아 탐구</div>
       <span class="sp"></span>
+      <label class="ab-pill sample-tg" title="완성된 예시 모둠의 데이터로 모든 화면 보기"><input type="checkbox" id="sampleTg"> 샘플 보기</label>
       <span class="ab-pill lesson" id="abLesson">처음</span>
       <span class="ab-pill save" id="saveSt">저장할 내용 없음</span>
       <button class="ab-btn" id="menuBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>메뉴</button>
@@ -30,8 +37,11 @@
     <main class="page" id="view"><div class="sec"><p class="muted">불러오는 중…</p></div></main>
   </div>
 </div>
-<script src="config.js?v=3"></script>
-<script src="common.js?v=3"></script>
-<script src="student.js?v=3"></script>
+<script src="config.js?v=5"></script>
+<script src="common.js?v=5"></script>
+<script src="student.js?v=5"></script>
+<script src="student-x.js?v=5"></script>
+<script src="sample.js?v=5"></script>
+<script>boot().catch(e => { document.getElementById('view').innerHTML = '<div class="sec"><p>' + esc(e.message) + '</p><a class="btn" href="./">처음으로</a></div>'; console.error(e); });</script>
 </body>
 </html>

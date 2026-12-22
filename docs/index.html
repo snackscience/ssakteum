@@ -5,6 +5,8 @@
 <title>로그인 · 싹·틔·움 탐구</title>
 <link rel="stylesheet" href="app.css">
 <style>
+  .sample-link{display:block;margin-top:14px;padding:12px 14px;border:1.5px dashed #f0b46a;border-radius:14px;background:#fff8ee;color:#7a4a0e;text-decoration:none}
+  .sample-link span{display:block;font-size:12.5px;color:#8a6a3a;margin-top:2px}.sample-link:hover{background:#fff1dc}
   body{background:#eef0f5}
   .login{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);min-height:100vh}
   .side{background:var(--hero);color:#fff;padding:28px 40px 40px;border-radius:0 40px 40px 0;position:relative;overflow:hidden}
@@ -106,6 +108,7 @@
         </form>
       </div>
       <div class="privacy">개인정보(실명, 전화번호 등)를 입력하지 마세요.</div>
+      <a class="sample-link" href="student.html?sample=1"><b>🧪 로그인 없이 샘플 둘러보기</b><span>완성된 예시 모둠의 설계·관찰·분석·보고서·AI 기능을 모두 볼 수 있어요</span></a>
     </div>
   </section>
 </div>
@@ -113,6 +116,7 @@
 <script src="config.js"></script>
 <script src="common.js"></script>
 <script>
+  sessionStorage.removeItem('ssak_sample');
   const u = new URL(location.href);
   if (u.searchParams.get('code')) $('#code').value = u.searchParams.get('code');
   if (u.searchParams.get('nick')) $('#nick').value = u.searchParams.get('nick');
