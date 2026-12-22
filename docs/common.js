@@ -2,7 +2,7 @@
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const COLORS = ['#3866e6', '#16a37f', '#f08a3c', '#8b5cf6', '#d14b6b', '#0e9aa7', '#a16207', '#64748b', '#be185d', '#15803d'];
+const COLORS = ['#2563eb', '#0ea5e9', '#1e3a8a', '#60a5fa', '#6366f1', '#0891b2', '#93c5fd', '#475569', '#1d4ed8', '#7dd3fc'];
 
 // 모든 요청은 Apps Script 웹 앱 하나(API_URL)로 보냅니다. 로그인 토큰은 이 기기(localStorage)에 저장해요.
 const TOKEN_KEY = 'ssak_token';

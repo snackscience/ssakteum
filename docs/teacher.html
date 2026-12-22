@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>교사 · 싹·틔·움 탐구</title>
-<link rel="stylesheet" href="app.css?v=6">
+<link rel="stylesheet" href="app.css?v=7">
 <style>
   .slips{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
   .slip{border:1.5px dashed #a3abc0;border-radius:12px;padding:14px;display:grid;grid-template-columns:1fr 110px;gap:10px;background:#fff;break-inside:avoid}
@@ -19,7 +19,7 @@
   <a class="brand" href="#base"><span class="logo">싹</span>싹·틔·움 탐구</a>
   <span class="pill">교사</span>
   <span class="sp"></span>
-  <a class="btn sm" href="student.html?sample=1" target="_blank" rel="noopener">🧪 학생 화면 샘플 보기</a>
+  <a class="btn sm" href="student.html?sample=1" target="_blank" rel="noopener">학생 화면 샘플 보기</a>
   <button class="btn sm" id="logout">로그아웃</button>
 </header>
 <main class="wrap">
@@ -35,8 +35,8 @@
   <div id="view"></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-<script src="config.js?v=6"></script>
-<script src="common.js?v=6"></script>
+<script src="config.js?v=7"></script>
+<script src="common.js?v=7"></script>
 <script>
 const BASE = location.origin + location.pathname.replace(/[^/]*$/, '');
 let OV; const F = { dates: new Set(), groups: new Set() };
@@ -247,7 +247,7 @@ async function surveyView() {
   const kinds = {}; (ai?.logs || []).forEach(l => kinds[l.kind] = (kinds[l.kind] || 0) + 1);
   $('#view').innerHTML = `<div class="card"><h2>사전·사후 설문 (탐구 역량 자기 평가)</h2><div class="sub">학생 화면 1-2 사전 설문과 4-4 사후 설문을 모았어요. 응답 ${people}명 · 사전·사후 모두 응답 ${both}명 · 5점 척도 · 대응표본 t검정</div>
     ${people ? `<div class="tbl-wrap"><table class="tbl"><tr><th>문항</th><th>사전 평균</th><th>사후 평균</th><th>변화</th><th>n(짝)</th><th>t</th><th>p</th><th>효과크기 dz</th></tr>${SV.map((_, k) => row(k)).join('')}</table></div>
-      ${lineChart({ xs: SV, series: [{ name: '사전', color: '#9aa3b8', ys: pre.map(a => a.length ? S.mean(a) : null) }, { name: '사후', color: '#16a37f', ys: post.map(a => a.length ? S.mean(a) : null) }], yLabel: '평균 (1~5)', yMax: 5 })}
+      ${lineChart({ xs: SV, series: [{ name: '사전', color: '#9aa3b8', ys: pre.map(a => a.length ? S.mean(a) : null) }, { name: '사후', color: '#2563eb', ys: post.map(a => a.length ? S.mean(a) : null) }], yLabel: '평균 (1~5)', yMax: 5 })}
       <div class="sub" style="margin-top:8px">연구대회 자료로 쓸 때는 표본 수(n)와 효과크기를 함께 밝혀 주세요. 자기 평가라 실제 역량과 다를 수 있어요.</div>` : '<p class="muted">아직 설문 응답이 없어요.</p>'}</div>
     <div class="card"><h2>AI 활용 현황</h2><div class="tbl-wrap"><table class="tbl"><tr>${['tutor', 'design', 'photo', 'journal', 'analysis', 'feedback', 'explain'].map(k => `<th>${AIK[k]}</th>`).join('')}<th>합계</th></tr>
       <tr>${['tutor', 'design', 'photo', 'journal', 'analysis', 'feedback', 'explain'].map(k => `<td>${kinds[k] || 0}</td>`).join('')}<td><b>${(ai?.logs || []).length}</b></td></tr></table></div></div>`;

@@ -131,7 +131,7 @@ function buildSample() {
 // 접시 사진 대신 그린 그림 (SVG)
 function dishSVG(c, day, ci) {
   let s2 = 7 + ci * 31 + day * 3; const rnd = () => (s2 = (s2 * 16807) % 2147483647) / 2147483647;
-  const cols = ['#0f5fd7', '#13a46a', '#f08a3c'];
+  const cols = ['#2563eb', '#0ea5e9', '#1e3a8a'];
   const W = 400, H = 300, all = [...c.seeds, ...Array.from({ length: Math.max(0, 20 - c.seeds.length) }, () => ({ g: 99, r: 0 }))];
   const order = all.map((x, k) => [rnd(), k]).sort((a, b) => a[0] - b[0]).map(x => all[x[1]]);
   const items = order.map((sd, k) => ({ x: 52 + (k % 5) * 72 + rnd() * 12, y: 50 + Math.floor(k / 5) * 50 + rnd() * 8, ...sd }));

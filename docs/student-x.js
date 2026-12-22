@@ -206,8 +206,8 @@ VIEWS.aiphoto = function () {
           <tr><td class="l">놓은 씨앗</td><td>${rec?.seeds ?? '–'}</td><td>${r?.ai?.seeds_visible ?? '–'}</td></tr>
           <tr><td class="l"><b>싹 튼 수</b></td><td><b>${rec?.germinated ?? '–'}</b></td><td><b>${r?.ai?.germinated_estimate ?? '–'}</b></td></tr>
           <tr><td class="l">AI 확신</td><td>–</td><td>${esc(r?.ai?.confidence || '–')}</td></tr></table></div>
-        ${r?.ai ? `<div class="explain"><b>AI가 본 특징</b><ul>${(r.ai.features || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>${(r.ai.cautions || []).length ? `<b>사진만으로 어려운 점</b><ul>${r.ai.cautions.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${r.ai.tip ? `<div class="small muted">📷 ${esc(r.ai.tip)}</div>` : ''}</div>` : ''}
-        <button class="btn pri" id="aphGo">${r?.ai ? '🤖 다시 판독' : '🤖 AI로 판독하기'}</button>
+        ${r?.ai ? `<div class="explain"><b>AI가 본 특징</b><ul>${(r.ai.features || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>${(r.ai.cautions || []).length ? `<b>사진만으로 어려운 점</b><ul>${r.ai.cautions.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${r.ai.tip ? `<div class="small muted">${esc(r.ai.tip)}</div>` : ''}</div>` : ''}
+        <button class="btn pri" id="aphGo">${r?.ai ? '다시 판독' : 'AI로 판독하기'}</button>
         ${r?.ai ? `<div style="margin-top:14px">${fl('우리의 판단', 'AI와 우리 기록 중 무엇이 맞나요? 사진을 확대해서 다시 세어 봐요.')}
           <div class="seg" id="aphJ">${['일치', 'AI가 틀림', '우리 기록을 고쳐야 함', '판단하기 어려움'].map(o => `<button type="button" class="${r.judge === o ? 'on' : ''}">${o}</button>`).join('')}</div>
           ${fl('판단한 까닭')}<textarea class="in" id="aphWhy" rows="2" placeholder="예: AI는 껍질만 벌어진 씨앗도 싹 튼 것으로 셌다. 우리 기준(뿌리 1mm 이상)으로는 12개가 맞다.">${esc(r.why || '')}</textarea></div>` : ''}
@@ -219,9 +219,9 @@ VIEWS.aiphoto = function () {
     try {
       const ctx = `조건: ${cur.cond_name}, ${dLabel(cur.date)}(${cur.date}), 접시에 놓은 씨앗: ${rec?.seeds ?? PLAN.seedsPerDish}알. 우리 모둠 싹 튼 기준: ${PLAN.depHow || '뿌리가 껍질 밖으로 보이면'}.`;
       const out = await askAI('photo', { photoId: cur.id, context: ctx, ref: 'photo:' + cur.id, _photo: cur });
-      if (out.fallback) { toast('AI가 연결되지 않아 사진 판독을 할 수 없어요. 선생님께 AI 연결을 부탁해요.'); go.disabled = false; go.textContent = '🤖 AI로 판독하기'; return; }
+      if (out.fallback) { toast('AI가 연결되지 않아 사진 판독을 할 수 없어요. 선생님께 AI 연결을 부탁해요.'); go.disabled = false; go.textContent = 'AI로 판독하기'; return; }
       const all = jget('aiph_json', {}); all[cur.id] = { ...(all[cur.id] || {}), ai: out.json || { features: [out.text] }, at: todayKST() }; jset('aiph_json', all); saveRepNow(); VIEWS.aiphoto();
-    } catch (e) { toast(e.message); go.disabled = false; go.textContent = '🤖 AI로 판독하기'; }
+    } catch (e) { toast(e.message); go.disabled = false; go.textContent = 'AI로 판독하기'; }
   };
   const j = $('#aphJ'); if (j) {
     j.onclick = e => { const b = e.target.closest('button'); if (!b) return; j.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); const all = jget('aiph_json', {}); all[cur.id].judge = b.textContent; jset('aiph_json', all); };
@@ -239,7 +239,7 @@ VIEWS.journal = function () {
       <div class="explain"><b>좋은 관찰 일지의 4가지</b><ul><li><b>본 것</b>: 색, 모양, 길이, 개수 — “떡잎이 연두색으로 벌어졌다”</li><li><b>비교</b>: 어제와, 다른 조건과 — “많이 조건은 아직 껍질만 벌어졌다”</li><li><b>생각</b>: 왜 그럴까? — “물이 고여 산소가 부족한 것 같다”</li><li><b>궁금한 것</b>: 내일 확인할 것</li></ul></div></div>
     ${days.map(d => `<div class="sec jr"><div class="row"><h3 style="margin:0">${dLabel(d)} · ${fmtDate(d)} (${wday(d)})</h3><span style="flex:1"></span>${PHOTOS.filter(p => p.date === d).slice(0, 4).map(p => `<img class="jr-th" src="${esc(p.url)}" alt="" data-src="${esc(p.url)}">`).join('')}</div>
       ${rta(jrKey(d), '본 것: \n비교: \n생각: \n궁금한 것: ', 5)}
-      <div class="row"><button class="btn sm" data-jfb="${d}">🤖 AI 피드백</button><span class="muted small">${aiLine()}</span></div>
+      <div class="row"><button class="btn sm" data-jfb="${d}">AI 피드백</button><span class="muted small">${aiLine()}</span></div>
       <div class="jfb" id="jfb_${d.replace(/-/g, '')}">${fb[d] ? `<div class="ai-bubble"><b>싹싹이</b>${mdLite(fb[d])}</div>` : ''}</div></div>`).join('')}`;
   $$('.jr-th').forEach(i => i.onclick = () => lightbox(i.dataset.src, ''));
   $$('[data-jfb]').forEach(b => b.onclick = async () => {
@@ -287,7 +287,7 @@ VIEWS.quality = function () {
   const iss = qualityIssues(), cnt = k => iss.filter(x => x.lv === k).length, D = REPORT.data;
   const recN = RECORDS.length, exp = recDates().length * PLAN.conditions.length;
   V().innerHTML = `<div class="sec"><div class="doc-head"><h1>2-6 데이터 품질 점검</h1></div><div class="lead">분석하기 전에 데이터를 점검해요. 컴퓨터가 <b>빠진 날, 앞뒤가 안 맞는 값, 이상값 후보</b>를 찾아 줘요. 고칠지, 그대로 둘지는 우리가 판단해요.</div>
-      <div class="sumbox" style="margin-top:10px"><div>기록 칸 채움<b>${exp ? Math.round(100 * recN / exp) : 0}%</b></div><div>꼭 확인<b style="color:#c2410c">${cnt('bad')}개</b></div><div>살펴보기<b style="color:#b45309">${cnt('warn')}개</b></div><div>참고<b>${cnt('info')}개</b></div></div></div>
+      <div class="sumbox" style="margin-top:10px"><div>기록 칸 채움<b>${exp ? Math.round(100 * recN / exp) : 0}%</b></div><div>꼭 확인<b style="color:#1e3a8a">${cnt('bad')}개</b></div><div>살펴보기<b style="color:#1d4ed8">${cnt('warn')}개</b></div><div>참고<b>${cnt('info')}개</b></div></div></div>
     <div class="sec"><h3>자동 점검 결과</h3>${iss.length ? `<div class="tbl-wrap"><table class="tbl"><tr><th>수준</th><th>날짜</th><th>조건</th><th>발견한 것</th><th>이렇게 해요</th></tr>
       ${iss.map(x => `<tr><td><span class="tag ${x.lv === 'bad' ? 'ex' : x.lv === 'warn' ? 'wait' : ''}">${{ bad: '꼭 확인', warn: '살펴보기', info: '참고' }[x.lv]}</span></td><td><a href="#records?d=${x.d}">${dLabel(x.d)}</a></td><td>${esc(x.c)}</td><td class="l">${esc(x.t)}</td><td class="l small">${esc(x.fix || '')}</td></tr>`).join('')}</table></div>` : '<div class="tip">발견된 문제가 없어요. 깔끔한 데이터예요! 👍</div>'}
       <div class="explain"><b>이상값은 지우면 안 될까?</b><ul><li>잘못 잰 것이 <b>확실할 때만</b> 고쳐요(사진으로 확인).</li><li>실제로 그렇게 자랐다면 그것도 소중한 데이터예요. 그대로 두고 해석에서 이야기해요.</li><li>결과가 마음에 들지 않는다고 지우는 것은 데이터 조작이에요.</li></ul></div></div>
@@ -333,7 +333,7 @@ VIEWS.aian = function () {
       <div class="lead">우리 데이터의 <b>요약 통계</b>를 AI에게 보여 주고, AI가 찾은 <b>주장</b>을 하나씩 <b>우리가 검증</b>해요. AI의 주장이 데이터로 뒷받침되는지, 지나친 해석은 없는지 판단하는 것이 핵심이에요.</div><div class="muted small">${aiLine()}</div></div>
     ${!sm ? '<div class="sec"><p class="muted">분석할 기록이 아직 없어요.</p></div>' : `
     <div class="sec"><h3>① AI에게 보낼 요약 <span class="tag">${dLabel(sm.last)} 기준</span></h3><div class="lead">사진이나 이름 없이 숫자만 보내요.</div><pre class="sumtxt">${esc(summaryText(sm))}</pre>
-      <button class="btn pri" id="anGo">🤖 AI에게 분석 받기</button></div>
+      <button class="btn pri" id="anGo">AI에게 분석 받기</button></div>
     <div class="sec"><h3>② AI의 주장 검증하기</h3>${res ? `${res._local ? '<div class="tip">AI 키가 없어 <b>규칙 기반 자동 분석</b>을 보여 줘요. 그래도 똑같이 검증해요.</div>' : ''}
       <div class="tbl-wrap"><table class="tbl aiv"><tr><th style="width:30px">#</th><th>AI의 주장</th><th>AI가 든 근거</th><th style="width:150px">우리 판정</th><th>우리 근거 (표·그래프·통계에서)</th></tr>
       ${(res.claims || []).map((c, i) => `<tr><td>${i + 1}</td><td class="l"><b>${esc(c.claim)}</b><div class="small muted">⚠ ${esc(c.caution || '')}</div></td><td class="l small">${esc(c.evidence || '')}</td>
@@ -347,7 +347,7 @@ VIEWS.aian = function () {
     try { const r = await askAI('analysis', { context: summaryText(sm), _sm: sm });
       const j = r.fallback ? { ...localAnalysis(sm), _local: true } : (r.json || { claims: [], patterns: [r.text] });
       jset('aian_json', j); jset('aiv_json', {}); saveRepNow(); VIEWS.aian(); }
-    catch (e) { toast(e.message); go.disabled = false; go.textContent = '🤖 AI에게 분석 받기'; }
+    catch (e) { toast(e.message); go.disabled = false; go.textContent = 'AI에게 분석 받기'; }
   };
   $$('[data-v]').forEach(s => s.onchange = () => { const v = jget('aiv_json', {}); v[s.dataset.v] = { ...(v[s.dataset.v] || {}), v: s.value }; jset('aiv_json', v); });
   $$('[data-w]').forEach(t => t.oninput = () => { const v = jget('aiv_json', {}); v[t.dataset.w] = { ...(v[t.dataset.w] || {}), why: t.value }; jset('aiv_json', v); });
@@ -391,12 +391,12 @@ VIEWS.aifb = function () {
   const fb = jget('aifb_json', null), hist = jget('aifb_hist', []), [d, t] = reportProgress();
   V().innerHTML = `<div class="sec"><div class="doc-head"><h1>4-2 AI 보고서 피드백 <span class="mai">AI</span></h1></div>
       <div class="lead">결과 보고서를 <b>5가지 루브릭</b>으로 점검받고, 무엇을 고칠지 <b>반영 계획</b>을 세워요. 고친 뒤 다시 받아 점수 변화를 비교해요. 제출 전에 해요.</div><div class="muted small">${aiLine()} · 보고서 ${d}/${t}칸 작성</div>
-      <div class="row" style="margin-top:10px"><button class="btn pri" id="fbGo" ${d < 4 ? 'disabled' : ''}>🤖 보고서 피드백 받기</button>${d < 4 ? '<span class="muted small">보고서를 4칸 이상 써야 받을 수 있어요.</span>' : ''}<a class="btn" href="#report">보고서로 가기</a></div></div>
+      <div class="row" style="margin-top:10px"><button class="btn pri" id="fbGo" ${d < 4 ? 'disabled' : ''}>보고서 피드백 받기</button>${d < 4 ? '<span class="muted small">보고서를 4칸 이상 써야 받을 수 있어요.</span>' : ''}<a class="btn" href="#report">보고서로 가기</a></div></div>
     ${fb ? `<div class="sec"><h3>루브릭 결과 ${fb._local ? '<span class="tag">규칙 기반</span>' : ''}</h3>
       <div class="rubric">${(fb.criteria || []).map(c => `<div class="rb"><div class="rb-h"><b>${esc(c.name)}</b><span class="lv l${c.level}">${'●'.repeat(c.level)}${'○'.repeat(4 - c.level)}</span></div>
-        ${c.good ? `<div class="small"><b style="color:#13a46a">잘한 점</b> ${esc(c.good)}</div>` : ''}<div class="small"><b style="color:#b45309">보완</b> ${esc(c.improve)}</div><div class="small muted">💭 ${esc(c.question || '')}</div></div>`).join('')}</div>
+        ${c.good ? `<div class="small"><b style="color:#2563eb">잘한 점</b> ${esc(c.good)}</div>` : ''}<div class="small"><b style="color:#1d4ed8">보완</b> ${esc(c.improve)}</div><div class="small muted">${esc(c.question || '')}</div></div>`).join('')}</div>
       ${fb.overall ? `<div class="result">${esc(fb.overall)}</div>` : ''}
-      ${hist.length > 1 ? `<div class="fl">점수 변화</div>${lineChart({ xs: hist.map((h, i) => `${i + 1}회 (${h.at})`), series: [{ name: '루브릭 합계 (20점)', color: '#7c5cdb', ys: hist.map(h => h.total) }], yLabel: '합계', yMax: 20 })}` : ''}</div>` : ''}
+      ${hist.length > 1 ? `<div class="fl">점수 변화</div>${lineChart({ xs: hist.map((h, i) => `${i + 1}회 (${h.at})`), series: [{ name: '루브릭 합계 (20점)', color: '#2563eb', ys: hist.map(h => h.total) }], yLabel: '합계', yMax: 20 })}` : ''}</div>` : ''}
     <div class="sec"><h3>반영 계획</h3>${fl('피드백을 보고 고칠 것과 고친 결과', '어떤 기준을, 어떻게 고쳤는지. 고치지 않기로 했다면 그 까닭도.')}${rta('fb_plan', '예: 통계 해석에 효과크기(η²=0.42)를 추가했다. 과학적 설명에 산소 부족과 호흡을 넣었다.', 4)}</div>`;
   const go = $('#fbGo'); if (go) go.onclick = async () => {
     go.disabled = true; go.textContent = '읽는 중…';
@@ -405,7 +405,7 @@ VIEWS.aifb = function () {
       (j.criteria || []).forEach(c => c.level = Math.max(1, Math.min(4, Math.round(Number(c.level) || 1))));
       const h = jget('aifb_hist', []); h.push({ at: todayKST().slice(5), total: (j.criteria || []).reduce((s, c) => s + c.level, 0) }); REPORT.data.aifb_hist = JSON.stringify(h.slice(-10));
       jset('aifb_json', j); saveRepNow(); VIEWS.aifb(); }
-    catch (e) { toast(e.message); go.disabled = false; go.textContent = '🤖 보고서 피드백 받기'; }
+    catch (e) { toast(e.message); go.disabled = false; go.textContent = '보고서 피드백 받기'; }
   };
 };
 
@@ -445,7 +445,7 @@ VIEWS.post = function () {
 function barPair(items) {
   const W = 720, H = 240, L = 40, B = 40, bw = (W - L - 10) / items.length, y = v => H - B - (v - 0) / 5 * (H - B - 14);
   return `<svg viewBox="0 0 ${W} ${H}" class="chart">${[1, 2, 3, 4, 5].map(v => `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#e5eaf2"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#5c6b84">${v}</text>`).join('')}
-    ${items.map((it, i) => { const x = L + i * bw + bw * .18, w = bw * .3; return `${it.a != null ? `<rect x="${x}" y="${y(it.a)}" width="${w}" height="${H - B - y(it.a)}" fill="#c3ccd9" rx="3"/>` : ''}${it.b != null ? `<rect x="${x + w + 3}" y="${y(it.b)}" width="${w}" height="${H - B - y(it.b)}" fill="#13a46a" rx="3"/><text x="${x + w * 1.5 + 3}" y="${y(it.b) - 4}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0b6b45">${fx(it.b, 1)}</text>` : ''}
+    ${items.map((it, i) => { const x = L + i * bw + bw * .18, w = bw * .3; return `${it.a != null ? `<rect x="${x}" y="${y(it.a)}" width="${w}" height="${H - B - y(it.a)}" fill="#c3ccd9" rx="3"/>` : ''}${it.b != null ? `<rect x="${x + w + 3}" y="${y(it.b)}" width="${w}" height="${H - B - y(it.b)}" fill="#2563eb" rx="3"/><text x="${x + w * 1.5 + 3}" y="${y(it.b) - 4}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e40af">${fx(it.b, 1)}</text>` : ''}
       <text x="${x + w + 1}" y="${H - B + 16}" text-anchor="middle" font-size="11" fill="#33415c">${esc(it.name)}</text>`; }).join('')}</svg>`;
 }
 
