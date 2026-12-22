@@ -4,7 +4,7 @@
  * 데이터는 이 시트의 탭에, 사진은 구글 드라이브 폴더에 저장됩니다.
  *
  * 교사 계정: 배포 후 웹페이지에서 '교사'로 처음 로그인할 때 입력한 아이디·비밀번호가 교사 계정이 됩니다.
- *           (비밀번호는 해시로 스크립트 속성 TEACHER_PW_HASH 에 저장. 바꾸려면 그 속성을 지우고 다시 첫 로그인)
+ *           비밀번호 변경: 교사 화면 「학급·모둠 관리」 맨 아래 '교사 계정'. 잊었을 때: 함수 resetTeacher 실행 후 다시 첫 로그인
  * 스크립트 속성 PHOTO_FOLDER_ID: (선택) 사진 폴더 ID. 비우면 '싹틔움 사진' 폴더를 자동으로 만듭니다.
  */
 
@@ -180,6 +180,8 @@ function route_(method, path, q, b, token) {
   if (path === '/api/t/ai' && method === 'GET') return tAi_();
   if (path === '/api/t/ai' && method === 'POST') return tAiSet_(b);
   if (path === '/api/t/ai/sign') return tAiSign_(b);
+  if (path === '/api/t/account' && method === 'GET') return { id: prop_('TEACHER_ID') || 'teacher' };
+  if (path === '/api/t/account' && method === 'POST') return tAccount_(b);
   if ((m = path.match(/^\/api\/t\/reports\/(\d+)\/reopen$/))) return withLock_(function () {
     var r = rows_('reports').filter(function (x) { return x.group_id === m[1]; })[0]; if (r) { r.submitted_at = null; update_('reports', r._row, r); } return { ok: true }; });
   if ((m = path.match(/^\/api\/t\/plans\/(\d+)\/unlock$/))) return withLock_(function () {
@@ -217,6 +219,22 @@ function loginTeacher_(b) {
   var okPw = pwh ? hash_('teacher:' + inPw) === pwh : inPw === pw;
   if (inId !== (id || 'teacher') || !okPw) fail_(401, '아이디나 비밀번호가 맞지 않아요.');
   return { ok: true, token: newSession_('teacher') };
+}
+// 교사 아이디·비밀번호 바꾸기 (로그인한 교사만)
+function tAccount_(b) {
+  var id = String(b.id || '').trim(), pw = String(b.password || '');
+  if (id.length < 3) fail_(400, '아이디는 3자 이상으로 정해 주세요.');
+  if (pw && pw.length < 6) fail_(400, '비밀번호는 6자 이상으로 정해 주세요.');
+  var P = PropertiesService.getScriptProperties();
+  P.setProperty('TEACHER_ID', id);
+  if (pw) { P.setProperty('TEACHER_PW_HASH', hash_('teacher:' + pw)); P.deleteProperty('TEACHER_PASSWORD'); }
+  return { ok: true, id: id };
+}
+/** 교사 비밀번호를 잊었을 때: 편집기에서 이 함수를 골라 ▷실행 → 바로 웹페이지에서 교사로 로그인하면 그 아이디·비밀번호가 새 교사 계정이 돼요. */
+function resetTeacher() {
+  var P = PropertiesService.getScriptProperties();
+  P.deleteProperty('TEACHER_ID'); P.deleteProperty('TEACHER_PW_HASH'); P.deleteProperty('TEACHER_PASSWORD');
+  Logger.log('교사 계정을 초기화했어요. 지금 바로 웹페이지에서 교사로 로그인해 새 아이디·비밀번호를 정하세요.');
 }
 function me_(S) {
   if (!S) return { role: null };
