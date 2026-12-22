@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>교사 · 싹·틔·움 탐구</title>
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="app.css?v=4">
 <style>
   .slips{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
   .slip{border:1.5px dashed #a3abc0;border-radius:12px;padding:14px;display:grid;grid-template-columns:1fr 110px;gap:10px;background:#fff;break-inside:avoid}
@@ -32,8 +32,8 @@
   <div id="view"></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-<script src="config.js"></script>
-<script src="common.js"></script>
+<script src="config.js?v=4"></script>
+<script src="common.js?v=4"></script>
 <script>
 const BASE = location.origin + location.pathname.replace(/[^/]*$/, '');
 let OV; const F = { dates: new Set(), groups: new Set() };
@@ -42,8 +42,11 @@ $('#logout').onclick = async () => { await api('/api/logout', { method: 'POST' }
 $$('#mainTabs .tab').forEach(b => b.onclick = () => location.hash = b.dataset.v);
 async function boot() { const me = await api('/api/me'); if (me.role !== 'teacher') return location.href = './'; await reload(); window.onhashchange = route; route(); }
 async function reload() { OV = await api('/api/t/overview'); }
+let RID = 0; // 탭을 바꾸면 늦게 도착한 이전 탭 결과가 화면을 덮지 않게 함
 function route() {
   const v = (location.hash || '#base').slice(1).split('?')[0];
+  RID++;
+  if (v !== 'manage') $('#view').innerHTML = '<div class="card"><p class="muted">불러오는 중…</p></div>';
   $$('#mainTabs .tab').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   ({ base: baseView, data: dataView, photos: photosView, reports: reportsView, manage: manageView }[v] || baseView)();
 }
@@ -64,8 +67,10 @@ const empty = msg => `<div class="card"><p class="muted">${msg}</p></div>`;
 /* ---------- 기준 조건 모아 보기 ---------- */
 let baseMeasure = 'len', baseTab = 'growth', baseDate = null;
 async function baseView() {
+  const rid = RID;
   if (!OV.groups.length) return $('#view').innerHTML = empty('먼저 「학급·모둠 관리」에서 모둠을 만들어 주세요.');
   const recs = (await api('/api/t/records?' + qs({ base: '1' }))).filter(r => !r.excluded);
+  if (rid !== RID) return;
   const dates = [...new Set(recs.map(r => r.date))].sort();
   const gids = [...new Set(recs.map(r => r.group_id))];
   const groups = OV.groups.filter(g => gids.includes(g.id));
@@ -114,7 +119,9 @@ async function baseView() {
 /* ---------- 데이터 ---------- */
 let onlyBase = false;
 async function dataView() {
+  const rid = RID;
   const recs = await api('/api/t/records?' + qs({ base: onlyBase ? '1' : '' }));
+  if (rid !== RID) return;
   $('#view').innerHTML = `<div class="card"><div class="row"><h2 style="flex:1">데이터</h2>
       <button class="btn sm" id="csv">⬇ CSV 내려받기</button></div>
     <div class="sub">날짜·모둠을 골라 보세요. 아무것도 안 고르면 전체예요.</div>
@@ -143,7 +150,9 @@ function downloadCSV(recs) {
 
 /* ---------- 사진 ---------- */
 async function photosView() {
+  const rid = RID;
   const ph = await api('/api/t/photos?' + qs());
+  if (rid !== RID) return;
   const byDate = {}; ph.forEach(p => (byDate[p.date] ||= []).push(p));
   $('#view').innerHTML = `<div class="card"><h2>사진</h2><div class="sub">날짜·모둠을 골라 보세요. 사진을 누르면 크게 보여요. 총 ${ph.length}장</div>${filterBar()}
     ${ph.length ? Object.keys(byDate).sort().reverse().map(d => {
@@ -186,8 +195,10 @@ function designHTML(p) {
 const KEYS = SECTIONS.flatMap(s => s[1].map(q => q[0])).filter(k => k !== 'ai_use' && k !== 'data_note');
 let repSel = null;
 async function reportsView() {
+  const rid = RID;
   const reps = await api('/api/t/reports');
-  if (!reps.length) return $('#view').innerHTML = empty('모둠이 없어요.');
+  if (rid !== RID) return;
+  if (!reps.length) return $('#view').innerHTML = empty('아직 모둠이 없어요. 「학급·모둠 관리」에서 학급과 모둠을 먼저 만들어 주세요.');
   const sel = reps.find(r => r.id === repSel);
   const list = `<div class="card"><h2>모둠 보고서</h2><div class="sub">모둠을 누르면 보고서 전체를 볼 수 있어요.</div>
     <div class="tbl-wrap"><table class="tbl"><tr><th>모둠</th><th>탐구 설계서</th><th>작성</th><th>상태</th><th></th></tr>
