@@ -158,23 +158,42 @@ async function photosView() {
 
 /* ---------- 모둠 보고서 ---------- */
 const SECTIONS = [
-  ['1. 탐구 문제와 가설', [['question', '탐구 질문'], ['hypo', '가설']]],
-  ['2. 변인과 실험 방법', [['var_ind', '조작 변인'], ['var_ctrl', '통제 변인'], ['var_dep', '종속 변인'], ['method', '실험 방법']]],
-  ['3. 관찰 결과', [['obs', '날짜별 변화 정리'], ['obs_fig', '그래프 설명']]],
-  ['4. 통계 해석', [['stat_q1', '통계적으로 의미 있는 차이가 있었는가?'], ['stat_q2', '실제 생장에서도 의미 있는 차이인가?'], ['stat_q3', '이상값·불안정한 기록은?'], ['stat_q4', '통계만으로 설명할 수 없는 한계는?']]],
-  ['5. 결론과 다음 탐구', [['conclusion', '결론'], ['limits', '한계와 개선점'], ['next', '더 알아보고 싶은 것']]],
+  ['1. 탐구 개요', [['r_title', '탐구 제목']]],
+  ['2. 실험 결과', [['res_obs', '관찰한 변화'], ['res_graph', '그래프 해석'], ['data_note', '데이터 표에서 찾은 특징']]],
+  ['3. 통계 해석', [['stat_q1', '통계적으로 의미 있는 차이가 있었는가?'], ['stat_q2', '실제 생장에서도 의미 있는 차이인가?'], ['stat_q3', '이상값·불안정한 기록은?'], ['stat_q4', '통계만으로 설명할 수 없는 한계는?']]],
+  ['4. 결론', [['concl_hyp', '가설은 지지되었는가?'], ['conclusion', '결론']]],
+  ['5. 평가와 성찰', [['limits', '한계와 개선점'], ['next', '더 알아보고 싶은 것'], ['reflect', '모둠 활동 성찰'], ['ai_use', 'AI 활용 기록']]],
 ];
-const KEYS = SECTIONS.flatMap(s => s[1].map(q => q[0]));
+const DEPN = { germ: '발아율', root: '뿌리 길이', stem: '줄기(배축) 길이', cot: '떡잎 전개율', hair: '뿌리털 관찰률', speed: '발아 속도' };
+function designHTML(p) {
+  const h = p.hypothesis || {}, pr = p.problem || {}, d = p.design || {};
+  const row = (k, v) => `<tr><th style="width:150px;text-align:left">${k}</th><td class="l" style="white-space:pre-wrap">${v || '<span class="muted">–</span>'}</td></tr>`;
+  return `<div class="card"><h2 style="margin-bottom:10px">탐구 설계서 ${p.locked_at ? '<span class="tag ok">제출 ' + esc(p.locked_at.slice(5, 16)) + '</span>' : '<span class="tag wait">작성 중</span>'}</h2>
+    <div class="tbl-wrap"><table class="tbl">
+    ${row('모둠원', (p.members || []).filter(m => m.name).map(m => `${esc(m.name)} (${esc(m.role)}) ${esc(m.task || '')}`).join('<br>'))}
+    ${row('관찰한 현상', esc(pr.observe))}${row('궁금한 점', esc(pr.wonder))}${row('탐구 질문', esc(p.question))}
+    ${row('가설', esc((h.ifPart || '') + ' ' + (h.thenPart || '')))}${row('가설의 근거', esc(h.reason))}${row('예상 결과', esc(h.predict))}
+    ${row('준비물', (p.materials || []).filter(m => m.name).map(m => `${m.have ? '☑' : '☐'} ${esc(m.name)} ${esc(m.qty || '')}`).join(' · '))}
+    ${row('조작변인', `${esc(p.variable)} — ${(p.conditions || []).map(c => `${esc(c.name)}${c.value ? ' ' + esc(c.value) + esc(p.unit || '') : ''} · 물 ${c.water ?? '–'}mL${c.isBase ? ' (기준)' : ''}`).join(', ')}`)}
+    ${row('종속변인', (p.dep || []).map(k => DEPN[k]).filter(Boolean).join(', ') + (p.depHow ? '<br>' + esc(p.depHow) : ''))}
+    ${row('통제변인', (p.ctrl || []).filter(c => c.on && c.name).map(c => `${esc(c.name)}: ${esc(c.how || '')}`).join('<br>') || esc(p.controls))}
+    ${row('일정', `${esc(d.startDate || '–')}부터 ${d.days ?? '–'}일 · 접시당 씨앗 ${p.seedsPerDish}개 · 조건마다 접시 ${d.dishes ?? 1}개 · ${esc(d.place || '')} ${esc(d.time || '')}`)}
+    ${row('물 주기', `기본 ${p.waterRule?.base ?? '–'}mL · 말랐을 때 +${p.waterRule?.extra ?? '–'}mL · 금요일 +${p.waterRule?.weekendExtra ?? '–'}mL ${esc(p.waterRule?.note || '')}`)}
+    ${row('실험 과정', (d.procedure || []).filter(Boolean).map((x, i) => `${i + 1}. ${esc(x)}`).join('<br>'))}
+    ${row('측정 방법', esc(d.measure))}${row('제외 기준', esc(p.exclude))}${row('안전·위생', esc(d.safety))}
+    </table></div></div>`;
+}
+const KEYS = SECTIONS.flatMap(s => s[1].map(q => q[0])).filter(k => k !== 'ai_use' && k !== 'data_note');
 let repSel = null;
 async function reportsView() {
   const reps = await api('/api/t/reports');
   if (!reps.length) return $('#view').innerHTML = empty('모둠이 없어요.');
   const sel = reps.find(r => r.id === repSel);
   const list = `<div class="card"><h2>모둠 보고서</h2><div class="sub">모둠을 누르면 보고서 전체를 볼 수 있어요.</div>
-    <div class="tbl-wrap"><table class="tbl"><tr><th>모둠</th><th>실험 계획</th><th>작성</th><th>상태</th><th></th></tr>
+    <div class="tbl-wrap"><table class="tbl"><tr><th>모둠</th><th>탐구 설계서</th><th>작성</th><th>상태</th><th></th></tr>
     ${reps.map(r => { const n = KEYS.filter(k => (r.data[k] || '').trim()).length;
       return `<tr><td><b>${esc(r.nickname)}</b><div class="small muted">${esc(r.className)}</div></td>
-        <td>${r.plan.locked_at ? '<span class="tag ok">잠김</span>' : '<span class="tag wait">작성 중</span>'}</td>
+        <td>${r.plan.locked_at ? '<span class="tag ok">제출</span>' : '<span class="tag wait">작성 중</span>'}</td>
         <td>${n}/${KEYS.length}칸</td><td>${r.submitted_at ? `<span class="tag ok">제출</span><div class="small muted">${esc(r.submitted_at.slice(5, 16))}</div>` : '<span class="tag wait">작성 중</span>'}</td>
         <td><button class="btn sm" data-open="${r.id}">보기</button></td></tr>`; }).join('')}</table></div></div>`;
   let detail = '';
@@ -183,16 +202,16 @@ async function reportsView() {
     detail = `<div class="card"><div class="row"><h2 style="flex:1">${esc(sel.nickname)} 보고서</h2>
         <button class="btn sm noprint" onclick="print()">인쇄 / PDF</button>
         ${sel.submitted_at ? `<button class="btn sm noprint" data-reopen="${sel.id}">제출 취소(다시 쓰게)</button>` : ''}
-        ${p.locked_at ? `<button class="btn sm noprint danger" data-unlock="${sel.id}">계획 잠금 풀기</button>` : ''}</div>
+        ${p.locked_at ? `<button class="btn sm noprint danger" data-unlock="${sel.id}">설계서 제출 취소</button>` : ''}</div>
       <div class="sub">${esc(sel.className)} · ${sel.submitted_at ? '제출 ' + esc(sel.submitted_at) : '작성 중'}${sel.updated_at ? ' · 최근 저장 ' + esc(sel.updated_at) : ''}</div>
-      <div class="explain"><b>실험 계획</b>탐구 질문: ${esc(p.question || '–')}<br>독립변인: ${esc(p.variable)} — ${p.conditions.map(c => `${esc(c.name)} ${c.water ?? '–'}${esc(p.unit || '')}${c.isBase ? '(기준)' : ''}`).join(', ')} · 접시당 씨앗 ${p.seedsPerDish}개<br>
-        물 주기: 기본 ${p.waterRule?.base ?? '–'}mL · 추가 ${p.waterRule?.extra ?? '–'}mL · 주말 전 ${p.waterRule?.weekendExtra ?? '–'}mL ${esc(p.waterRule?.note || '')}<br>제외 기준: ${esc(p.exclude || '–')}</div></div>
+</div>
+      ${designHTML(p)}
       ${SECTIONS.map(([t, qs]) => `<div class="card"><h2 style="margin-bottom:10px">${esc(t)}</h2>${qs.map(([k, q]) => `<div class="rq"><div class="q">${esc(q)}</div><div style="white-space:pre-wrap;background:var(--soft);border-radius:12px;padding:12px 14px;min-height:44px">${esc(sel.data[k] || '') || '<span class="muted">(비어 있음)</span>'}</div></div>`).join('')}</div>`).join('')}`;
   }
   $('#view').innerHTML = `<div class="noprint">${list}</div>${detail}`;
   $$('[data-open]').forEach(b => b.onclick = () => { repSel = +b.dataset.open; reportsView(); setTimeout(() => $('#view .card:nth-of-type(1)')?.scrollIntoView, 0); });
   $$('[data-reopen]').forEach(b => b.onclick = async () => { if (!confirm('제출을 취소하고 다시 고칠 수 있게 할까요?')) return; await api(`/api/t/reports/${b.dataset.reopen}/reopen`, { method: 'POST' }); reportsView(); });
-  $$('[data-unlock]').forEach(b => b.onclick = async () => { if (!confirm('실험 계획 잠금을 풀까요? 모둠이 계획을 다시 고칠 수 있어요.')) return; await api(`/api/t/plans/${b.dataset.unlock}/unlock`, { method: 'POST' }); await reload(); reportsView(); });
+  $$('[data-unlock]').forEach(b => b.onclick = async () => { if (!confirm('설계서 제출을 취소할까요? 모둠이 설계서를 다시 고칠 수 있어요.')) return; await api(`/api/t/plans/${b.dataset.unlock}/unlock`, { method: 'POST' }); await reload(); reportsView(); });
 }
 
 /* ---------- 학급·모둠 관리 ---------- */
@@ -207,7 +226,7 @@ function manageView() {
   <div class="card"><div class="row"><h2 style="flex:1">${esc(c.name)} <span class="tag">${esc(c.code)}</span></h2><button class="btn sm danger" data-delc="${c.id}">학급 삭제</button></div>
     <div class="sub">모둠 ${gs.length}개 · 모둠 하나가 로그인 하나예요(별명 = 모둠 이름).</div>
     ${gs.length ? `<div class="tbl-wrap"><table class="tbl"><tr><th>별명</th><th>계획</th><th>기록</th><th>사진</th><th>마지막 기록</th><th></th></tr>
-      ${gs.map(g => `<tr><td><b>${esc(g.nickname)}</b></td><td>${g.plan.locked_at ? '<span class="tag ok">잠김</span>' : '<span class="tag wait">작성 중</span>'}</td><td>${g.records}</td><td>${g.photos}</td><td>${g.lastDate ? fmtDate(g.lastDate) : '–'}</td>
+      ${gs.map(g => `<tr><td><b>${esc(g.nickname)}</b></td><td>${g.plan.locked_at ? '<span class="tag ok">제출</span>' : '<span class="tag wait">작성 중</span>'}</td><td>${g.records}</td><td>${g.photos}</td><td>${g.lastDate ? fmtDate(g.lastDate) : '–'}</td>
         <td><button class="btn sm" data-pin="${g.id}">PIN 새로 만들기</button> <button class="btn sm danger" data-delg="${g.id}">삭제</button></td></tr>`).join('')}</table></div>` : ''}
     <label class="f">모둠 추가 <span class="hint">한 줄에 하나씩</span></label>
     <textarea class="in" data-gn="${c.id}" style="min-height:80px">${gs.length ? '' : Array.from({ length: 10 }, (_, i) => (i + 1) + '조').join('\n')}</textarea>

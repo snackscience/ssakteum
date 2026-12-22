@@ -12,7 +12,7 @@ var TABLES = {
   classes:  ['id', 'code', 'name', 'created_at'],
   groups:   ['id', 'class_id', 'nickname', 'pin_hash', 'sort'],
   plans:    ['group_id', 'data', 'locked_at', 'updated_at'],
-  records:  ['id', 'group_id', 'date', 'cond_id', 'cond_name', 'is_base', 'water_ml', 'seeds', 'germinated', 'lengths', 'memo', 'excluded', 'updated_at'],
+  records:  ['id', 'group_id', 'date', 'cond_id', 'cond_name', 'is_base', 'water_ml', 'seeds', 'germinated', 'lengths', 'memo', 'excluded', 'updated_at', 'stems', 'extra'],
   photos:   ['id', 'group_id', 'date', 'cond_id', 'cond_name', 'file_id', 'url', 'caption', 'created_at'],
   reports:  ['group_id', 'data', 'submitted_at', 'updated_at'],
   sessions: ['token', 'role', 'group_id', 'created_at']
@@ -39,7 +39,7 @@ function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).set
 function fail_(status, msg) { var e = new Error(msg); e.status = status; throw e; }
 
 /* ================= 표(시트) ================= */
-var _cache = {};
+var _cache = {}, _hdr = {};
 function sheet_(name) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sh = ss.getSheetByName(name);
@@ -48,6 +48,14 @@ function sheet_(name) {
     sh.getRange(1, 1, 1, TABLES[name].length).setValues([TABLES[name]]);
     sh.getRange(1, 1, sh.getMaxRows(), TABLES[name].length).setNumberFormat('@'); // 날짜가 자동 변환되지 않게 모두 텍스트
     sh.setFrozenRows(1);
+  } else if (!_hdr[name]) {
+    // 예전 버전 시트에 새 열이 없으면 머리글을 덧붙임
+    var cols = TABLES[name], have = sh.getLastColumn();
+    if (have < cols.length) {
+      sh.getRange(1, have + 1, 1, cols.length - have).setValues([cols.slice(have)]);
+      sh.getRange(1, have + 1, sh.getMaxRows(), cols.length - have).setNumberFormat('@');
+    }
+    _hdr[name] = 1;
   }
   return sh;
 }
@@ -144,10 +152,12 @@ function route_(method, path, q, b, token) {
   if (path === '/api/me') return me_(S);
 
   // ---- 학생 ----
+  if (path === '/api/s/all') { var gA = needS(); return { me: me_(S), plan: getPlan_(gA), records: myRecords_(gA), photos: rows_('photos').filter(function (r) { return Number(r.group_id) === gA; }).map(photo_).sort(byPhoto_), report: getReport_(gA) }; }
+  if (path === '/api/records/bulk' && method === 'PUT') return saveRecords_(needS(), b);
   if (path === '/api/plan' && method === 'GET') return getPlan_(needS());
   if (path === '/api/plan' && method === 'PUT') return savePlan_(needS(), b);
   if (path === '/api/plan/lock') return lockPlan_(needS());
-  if (path === '/api/records' && method === 'GET') { var g = needS(); return rows_('records').filter(function (r) { return Number(r.group_id) === g; }).map(rec_).sort(byDateCond_); }
+  if (path === '/api/records' && method === 'GET') return myRecords_(needS());
   if (path === '/api/records' && method === 'PUT') return saveRecord_(needS(), b);
   if ((m = path.match(/^\/api\/records\/(\d+)$/)) && method === 'DELETE') { var g2 = needS(); withLock_(function () { removeWhere_('records', function (r) { return r.id === m[1] && Number(r.group_id) === g2; }); }); return { ok: true }; }
   if (path === '/api/photos' && method === 'GET') { var g3 = needS(); return rows_('photos').filter(function (r) { return Number(r.group_id) === g3; }).map(photo_).sort(byPhoto_); }
@@ -212,16 +222,16 @@ function me_(S) {
 
 /* ================= 실험 계획 ================= */
 function defaultPlan_() {
+  // 빈 설계서. 자세한 기본값(준비물·통제변인·과정)은 학생 화면이 채워 넣음
   return {
     question: '', variable: '물의 양', unit: 'mL', seedsPerDish: 10,
     conditions: [
-      { id: 'c1', name: '적게', water: null, isBase: false },
-      { id: 'c2', name: '보통', water: null, isBase: true },
-      { id: 'c3', name: '많이', water: null, isBase: false }
+      { id: 'c1', name: '적게', value: '', water: null, isBase: false, note: '' },
+      { id: 'c2', name: '보통', value: '', water: null, isBase: true, note: '' },
+      { id: 'c3', name: '많이', value: '', water: null, isBase: false, note: '' }
     ],
     waterRule: { base: null, extra: null, weekendExtra: null, note: '' },
-    controls: '씨앗 종류, 접시 크기, 바닥지(여과지), 온도, 빛',
-    exclude: '곰팡이가 핀 접시, 바닥지가 완전히 마른 접시'
+    controls: '', exclude: '곰팡이가 핀 접시, 바닥지가 완전히 마른 접시', dep: ['germ', 'root'], fresh: true
   };
 }
 function getPlan_(gid) {
@@ -230,22 +240,44 @@ function getPlan_(gid) {
   d.locked_at = p ? p.locked_at : null;
   return d;
 }
+// 설계서는 항목이 많아 JSON 그대로 저장(길이·깊이만 제한). 조건(conditions)만 형식을 맞춤
+function clean_(v, depth) {
+  if (v == null) return null;
+  if (typeof v === 'string') return v.slice(0, 2000);
+  if (typeof v === 'number') return isFinite(v) ? v : null;
+  if (typeof v === 'boolean') return v;
+  if (depth > 4) return null;
+  if (Array.isArray(v)) return v.slice(0, 40).map(function (x) { return clean_(x, depth + 1); });
+  if (typeof v === 'object') { var o = {}, n = 0; for (var k in v) { if (++n > 60) break; if (/^[A-Za-z_0-9]{1,30}$/.test(k)) o[k] = clean_(v[k], depth + 1); } return o; }
+  return null;
+}
+function normPlan_(b) {
+  var d = clean_(b, 0) || {};
+  delete d.locked_at; delete d.updated_at;
+  d.question = String(d.question || '').slice(0, 500);
+  d.variable = String(d.variable || '').slice(0, 40);
+  d.unit = String(d.unit || '').slice(0, 10);
+  d.seedsPerDish = Math.max(1, Math.min(200, Number(d.seedsPerDish) || 10));
+  d.conditions = (d.conditions || []).slice(0, 6).map(function (c, i) {
+    c = c || {};
+    return { id: String(c.id || ('c' + (i + 1))).slice(0, 12), name: String(c.name || '').slice(0, 30), value: String(c.value == null ? '' : c.value).slice(0, 40),
+      water: num_(c.water), isBase: !!c.isBase, note: String(c.note || '').slice(0, 200) };
+  });
+  var wr = d.waterRule || {};
+  d.waterRule = { base: num_(wr.base), extra: num_(wr.extra), weekendExtra: num_(wr.weekendExtra), note: String(wr.note || '').slice(0, 300) };
+  d.exclude = String(d.exclude || '').slice(0, 500);
+  d.controls = String(d.controls || '').slice(0, 1000);
+  if (JSON.stringify(d).length > 45000) fail_(400, '설계서 내용이 너무 길어요. 조금 줄여 주세요.');
+  return d;
+}
 function savePlan_(gid, b) {
   return withLock_(function () {
-    if (getPlan_(gid).locked_at) fail_(409, '계획이 잠겨 있어 고칠 수 없어요.');
-    var wr = b.waterRule || {};
-    var data = {
-      question: String(b.question || '').slice(0, 500), variable: String(b.variable || '').slice(0, 40), unit: String(b.unit || '').slice(0, 10),
-      seedsPerDish: Math.max(1, Math.min(200, Number(b.seedsPerDish) || 10)),
-      conditions: (b.conditions || []).slice(0, 5).map(function (c, i) {
-        return { id: String(c.id || ('c' + (i + 1))).slice(0, 12), name: String(c.name || '').slice(0, 30), water: num_(c.water), isBase: !!c.isBase }; }),
-      waterRule: { base: num_(wr.base), extra: num_(wr.extra), weekendExtra: num_(wr.weekendExtra), note: String(wr.note || '').slice(0, 300) },
-      controls: String(b.controls || '').slice(0, 300), exclude: String(b.exclude || '').slice(0, 300)
-    };
+    if (getPlan_(gid).locked_at) fail_(409, '설계서를 제출해서 고칠 수 없어요. 선생님께 말씀드려 주세요.');
+    var data = normPlan_(b);
     var p = rows_('plans').filter(function (r) { return Number(r.group_id) === gid; })[0];
     var row = { group_id: gid, data: JSON.stringify(data), locked_at: null, updated_at: now_() };
     if (p) update_('plans', p._row, row); else insert_('plans', row);
-    data.locked_at = null;
+    data.locked_at = null; data.updated_at = row.updated_at;
     return data;
   });
 }
@@ -253,11 +285,16 @@ function lockPlan_(gid) {
   return withLock_(function () {
     var p = getPlan_(gid);
     if (p.locked_at) return p;
-    if (p.conditions.length < 2 || p.conditions.some(function (c) { return !c.name; })) fail_(400, '조건을 2개 이상, 이름까지 채워 주세요.');
-    if (p.conditions.filter(function (c) { return c.isBase; }).length !== 1) fail_(400, '기준 조건(보통으로 물 주기)을 하나 골라 주세요.');
-    if (!String(p.exclude || '').trim()) fail_(400, '제외 기준을 먼저 적어 주세요.');
+    var miss = [], h = p.hypothesis || {};
+    if (!String(p.question || '').trim()) miss.push('탐구 질문');
+    if (!String(h.ifPart || '').trim() || !String(h.thenPart || '').trim()) miss.push('가설');
+    if (p.conditions.length < 2 || p.conditions.some(function (c) { return !c.name; })) miss.push('조건 2개 이상(이름까지)');
+    if (p.conditions.filter(function (c) { return c.isBase; }).length !== 1) miss.push('기준 조건 1개');
+    if (!(p.dep || []).length) miss.push('종속변인');
+    if (!String(p.exclude || '').trim()) miss.push('분석에서 뺄 기준');
+    if (miss.length) fail_(400, '제출 전에 채워 주세요: ' + miss.join(', '));
     var t = now_(), ex = rows_('plans').filter(function (r) { return Number(r.group_id) === gid; })[0];
-    delete p.locked_at;
+    delete p.locked_at; delete p.updated_at;
     var row = { group_id: gid, data: JSON.stringify(p), locked_at: t, updated_at: t };
     if (ex) update_('plans', ex._row, row); else insert_('plans', row);
     p.locked_at = t;
@@ -268,26 +305,43 @@ function lockPlan_(gid) {
 /* ================= 기록 ================= */
 function rec_(r) {
   return { id: Number(r.id), group_id: Number(r.group_id), date: r.date, cond_id: r.cond_id, cond_name: r.cond_name, is_base: r.is_base === '1',
-    water_ml: num_(r.water_ml), seeds: num_(r.seeds), germinated: num_(r.germinated), lengths: parse_(r.lengths, []),
-    memo: r.memo || '', excluded: r.excluded === '1', updated_at: r.updated_at };
+    water_ml: num_(r.water_ml), seeds: num_(r.seeds), germinated: num_(r.germinated), lengths: parse_(r.lengths, []), stems: parse_(r.stems, []),
+    extra: parse_(r.extra, {}), memo: r.memo || '', excluded: r.excluded === '1', updated_at: r.updated_at };
 }
+function myRecords_(gid) { return rows_('records').filter(function (r) { return Number(r.group_id) === gid; }).map(rec_).sort(byDateCond_); }
 function byDateCond_(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.cond_id < b.cond_id ? -1 : a.cond_id > b.cond_id ? 1 : 0); }
-function saveRecord_(gid, b) {
-  var p = getPlan_(gid);
-  if (!p.locked_at) fail_(409, '실험 계획을 먼저 잠가 주세요.');
+function lens_(a) { // 0.1cm 단위
+  return (a || []).map(Number).filter(function (v) { return isFinite(v) && v >= 0 && v < 1000; }).map(function (v) { return Math.round(v * 10) / 10; }).slice(0, 200);
+}
+// 관찰 추가 항목: 관찰 시각, 온도, 습도, 바닥지 상태, 떡잎 벌어진 수, 뿌리털 보인 수, 곰팡이, 냄새, 색, 추가로 준 물
+var EXTRA_KEYS = { time: 'str', temp: 'num', hum: 'num', paper: 'str', cot: 'num', hair: 'num', mold: 'str', smell: 'str', color: 'str', added: 'num' };
+function extra_(e) {
+  var o = {}; e = e || {};
+  for (var k in EXTRA_KEYS) { if (e[k] == null || e[k] === '') continue; o[k] = EXTRA_KEYS[k] === 'num' ? num_(e[k]) : String(e[k]).slice(0, 40); }
+  return o;
+}
+function recRow_(gid, p, b) {
   if (!isDate_(b.date)) fail_(400, '날짜를 골라 주세요.');
   var cond = p.conditions.filter(function (c) { return c.id === b.cond_id; })[0];
   if (!cond) fail_(400, '조건을 골라 주세요.');
-  var lengths = (b.lengths || []).map(Number).filter(function (v) { return isFinite(v) && v >= 0; })
-    .map(function (v) { return Math.round(v * 10) / 10; }).slice(0, 200); // 0.1cm 단위
-  return withLock_(function () {
-    var ex = rows_('records').filter(function (r) { return Number(r.group_id) === gid && r.date === b.date && r.cond_id === cond.id; })[0];
-    var row = { id: ex ? ex.id : nextId_('records'), group_id: gid, date: b.date, cond_id: cond.id, cond_name: cond.name, is_base: cond.isBase ? 1 : 0,
-      water_ml: num_(b.water_ml), seeds: num_(b.seeds), germinated: num_(b.germinated), lengths: JSON.stringify(lengths),
-      memo: String(b.memo || '').slice(0, 1000), excluded: b.excluded ? 1 : 0, updated_at: now_() };
-    if (ex) update_('records', ex._row, row); else insert_('records', row);
-    return rec_(toStr_(row));
-  });
+  var ex = rows_('records').filter(function (r) { return Number(r.group_id) === gid && r.date === b.date && r.cond_id === cond.id; })[0];
+  var row = { id: ex ? ex.id : nextId_('records'), group_id: gid, date: b.date, cond_id: cond.id, cond_name: cond.name, is_base: cond.isBase ? 1 : 0,
+    water_ml: num_(b.water_ml), seeds: num_(b.seeds), germinated: num_(b.germinated), lengths: JSON.stringify(lens_(b.lengths)),
+    memo: String(b.memo || '').slice(0, 1000), excluded: b.excluded ? 1 : 0, updated_at: now_(),
+    stems: JSON.stringify(lens_(b.stems)), extra: JSON.stringify(extra_(b.extra)) };
+  if (ex) update_('records', ex._row, row); else insert_('records', row);
+  return rec_(toStr_(row));
+}
+function saveRecord_(gid, b) {
+  var p = getPlan_(gid);
+  if (!p.locked_at) fail_(409, '탐구 설계서를 먼저 제출해 주세요.');
+  return withLock_(function () { return recRow_(gid, p, b); });
+}
+function saveRecords_(gid, b) {
+  var p = getPlan_(gid);
+  if (!p.locked_at) fail_(409, '탐구 설계서를 먼저 제출해 주세요.');
+  var items = (b.items || []).slice(0, 6);
+  return withLock_(function () { return items.map(function (it) { return recRow_(gid, p, it); }); });
 }
 function toStr_(o) { var r = {}; for (var k in o) r[k] = o[k] == null ? null : String(o[k]); return r; }
 

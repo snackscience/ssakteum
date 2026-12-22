@@ -81,7 +81,7 @@ function lineChart({ xs, series, yLabel = '', yMin = 0, height = 300, fine = 0 }
   g += `<text x="14" y="${(T + H - B) / 2}" transform="rotate(-90 14 ${(T + H - B) / 2})" text-anchor="middle" font-size="11.5" fill="#46506b">${esc(yLabel)}</text>`;
   for (const s of series) {
     let d = '', pen = false;
-    s.ys.forEach((y, i) => { if (y == null) { pen = false; return; } d += (pen ? 'L' : 'M') + X(i) + ' ' + Y(y) + ' '; pen = true; });
+    s.ys.forEach((y, i) => { if (y == null) { if (!s.connect) pen = false; return; } d += (pen ? 'L' : 'M') + X(i) + ' ' + Y(y) + ' '; pen = true; });
     g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.4" stroke-linejoin="round" ${s.dash ? 'stroke-dasharray="6 5"' : ''}/>`;
     s.ys.forEach((y, i) => { if (y == null) return; const e = s.errs?.[i];
       if (e) g += `<line x1="${X(i)}" x2="${X(i)}" y1="${Y(y - e)}" y2="${Y(y + e)}" stroke="${s.color}" stroke-width="1.5" opacity=".6"/>`;
@@ -143,3 +143,72 @@ function recStats(r) {
 }
 
 const toDataURL = file => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
+
+// ---------- 통계 추가: 중앙값, t검정, 카이제곱, 회귀, 발아 속도 ----------
+Object.assign(S, {
+  sum: a => a.reduce((x, y) => x + y, 0),
+  median(a) { if (!a.length) return NaN; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; },
+  quant(a, q) { if (!a.length) return NaN; const b = [...a].sort((x, y) => x - y), p = (b.length - 1) * q, i = Math.floor(p); return b[i] + (b[Math.min(i + 1, b.length - 1)] - b[i]) * (p - i); },
+  cv(a) { const m = S.mean(a); return a.length > 1 && m ? 100 * S.sd(a) / m : NaN; },
+  tP(t, df) { return df > 0 && isFinite(t) ? S.ibeta(df / (df + t * t), df / 2, .5) : NaN; }, // 양측
+  welch(a, b) { // 두 조건 비교(웰치 t검정) + 코헨 d
+    if (a.length < 2 || b.length < 2) return null;
+    const va = S.sd(a) ** 2, vb = S.sd(b) ** 2, se = Math.sqrt(va / a.length + vb / b.length);
+    const t = (S.mean(a) - S.mean(b)) / (se || 1e-12);
+    const df = (va / a.length + vb / b.length) ** 2 / ((va / a.length) ** 2 / (a.length - 1) + (vb / b.length) ** 2 / (b.length - 1) || 1e-12);
+    const sp = Math.sqrt(((a.length - 1) * va + (b.length - 1) * vb) / (a.length + b.length - 2));
+    return { t, df, p: S.tP(t, df), d: (S.mean(a) - S.mean(b)) / (sp || 1e-12), diff: S.mean(a) - S.mean(b) };
+  },
+  gammaP(a, x) { // 정규화 하위 불완전 감마
+    if (x <= 0) return 0; const gln = S.lgamma(a);
+    if (x < a + 1) { let ap = a, sum = 1 / a, del = sum; for (let n = 0; n < 300; n++) { ap++; del *= x / ap; sum += del; if (Math.abs(del) < Math.abs(sum) * 3e-14) break; } return sum * Math.exp(-x + a * Math.log(x) - gln); }
+    let b = x + 1 - a, c = 1 / 1e-30, d = 1 / b, h = d;
+    for (let i = 1; i < 300; i++) { const an = -i * (i - a); b += 2; d = an * d + b; if (Math.abs(d) < 1e-30) d = 1e-30; c = b + an / c; if (Math.abs(c) < 1e-30) c = 1e-30; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 3e-14) break; }
+    return 1 - Math.exp(-x + a * Math.log(x) - gln) * h;
+  },
+  chiP: (x, df) => 1 - S.gammaP(df / 2, x / 2),
+  chiSq(rows) { // rows: [[싹 튼 수, 안 튼 수], ...] 독립성 검정
+    rows = rows.filter(r => r[0] + r[1] > 0); if (rows.length < 2) return null;
+    const N = S.sum(rows.map(r => r[0] + r[1])), c0 = S.sum(rows.map(r => r[0])), c1 = N - c0; if (!c0 || !c1) return { chi2: 0, df: rows.length - 1, p: 1, minE: 0, V: 0, same: true };
+    let chi2 = 0, minE = Infinity;
+    rows.forEach(r => { const n = r[0] + r[1]; [[r[0], n * c0 / N], [r[1], n * c1 / N]].forEach(([o, e]) => { chi2 += (o - e) ** 2 / e; minE = Math.min(minE, e); }); });
+    const df = rows.length - 1; return { chi2, df, p: S.chiP(chi2, df), minE, V: Math.sqrt(chi2 / N) };
+  },
+  reg(xs, ys) { // 단순 선형 회귀
+    const n = xs.length; if (n < 2) return null; const mx = S.mean(xs), my = S.mean(ys);
+    const sxx = S.sum(xs.map(x => (x - mx) ** 2)), sxy = S.sum(xs.map((x, i) => (x - mx) * (ys[i] - my))), syy = S.sum(ys.map(y => (y - my) ** 2));
+    if (!sxx) return null; const slope = sxy / sxx; return { slope, intercept: my - slope * mx, r2: syy ? sxy * sxy / (sxx * syy) : 1, n };
+  },
+  // 날짜별 누적 발아 수 → 평균 발아 일수(MGT), 발아 속도 지수(GSI), T50(절반이 싹 트는 데 걸린 일수)
+  germSpeed(days, cum, total) {
+    let prev = 0, mgtNum = 0, newSum = 0, gsi = 0;
+    days.forEach((t, i) => { const c = cum[i]; if (c == null) return; const nw = Math.max(0, c - prev); prev = Math.max(prev, c); if (t > 0) { mgtNum += nw * t; gsi += nw / t; } newSum += nw; });
+    const half = total / 2; let t50 = null;
+    for (let i = 0; i < days.length; i++) { if (cum[i] == null) continue; if (cum[i] >= half) { const j = i - 1; t50 = j >= 0 && cum[j] != null && cum[i] > cum[j] ? days[j] + (half - cum[j]) * (days[i] - days[j]) / (cum[i] - cum[j]) : days[i]; break; } }
+    return { mgt: newSum ? mgtNum / newSum : null, gsi, t50 };
+  },
+  // 비율의 95% 신뢰구간(윌슨)
+  wilson(k, n) { if (!n) return [NaN, NaN]; const z = 1.96, p = k / n, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d; return [100 * Math.max(0, c - h), 100 * Math.min(1, c + h)]; },
+});
+
+// 막대그래프: groups = [{name,color,value,lo,hi}]
+function barChart({ groups, yLabel = '', height = 280, yMax = null, unit = '' }) {
+  const W = 720, H = height, L = 56, R = 16, T = 18, B = 46;
+  const vals = groups.flatMap(g => [g.value, g.hi]).filter(v => v != null && isFinite(v));
+  if (!vals.length) return '<div class="muted small" style="padding:30px;text-align:center">아직 그릴 데이터가 없어요.</div>';
+  let hi = yMax ?? (Math.max(...vals) * 1.12 || 1); const step = niceStep(hi / 5); hi = Math.ceil(hi / step) * step;
+  const Y = v => T + (H - T - B) * (1 - v / hi), bw = (W - L - R) / groups.length;
+  let g = '';
+  for (let v = 0; v <= hi + 1e-9; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#dfe4ee"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="#7b849b">${+v.toFixed(2)}</text>`;
+  g += `<text x="14" y="${(T + H - B) / 2}" transform="rotate(-90 14 ${(T + H - B) / 2})" text-anchor="middle" font-size="11.5" fill="#46506b">${esc(yLabel)}</text>`;
+  groups.forEach((gr, i) => {
+    const cx = L + bw * i + bw / 2, w = Math.min(70, bw * .5);
+    if (gr.value != null && isFinite(gr.value)) {
+      g += `<rect x="${cx - w / 2}" y="${Y(gr.value)}" width="${w}" height="${Y(0) - Y(gr.value)}" rx="6" fill="${gr.color}" opacity=".85"><title>${esc(gr.name)}: ${fx(gr.value, 1)}${unit}</title></rect>`;
+      g += `<text x="${cx}" y="${Y(gr.value) - 6}" text-anchor="middle" font-size="12" font-weight="700" fill="#1b2440">${fx(gr.value, 1)}${unit}</text>`;
+      if (gr.lo != null && isFinite(gr.lo)) g += `<line x1="${cx + w / 2 + 8}" x2="${cx + w / 2 + 8}" y1="${Y(gr.lo)}" y2="${Y(gr.hi)}" stroke="#1b2440" stroke-width="1.5"/><line x1="${cx + w / 2 + 4}" x2="${cx + w / 2 + 12}" y1="${Y(gr.lo)}" y2="${Y(gr.lo)}" stroke="#1b2440"/><line x1="${cx + w / 2 + 4}" x2="${cx + w / 2 + 12}" y1="${Y(gr.hi)}" y2="${Y(gr.hi)}" stroke="#1b2440"/>`;
+    }
+    g += `<text x="${cx}" y="${H - B + 20}" text-anchor="middle" font-size="12" font-weight="700" fill="#1b2440">${esc(gr.name)}</text>`;
+  });
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}">${g}</svg></div>`;
+}
