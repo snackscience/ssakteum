@@ -14,7 +14,8 @@ var TABLES = {
   plans:    ['group_id', 'data', 'locked_at', 'updated_at'],
   records:  ['id', 'group_id', 'date', 'cond_id', 'cond_name', 'is_base', 'water_ml', 'seeds', 'germinated', 'lengths', 'memo', 'excluded', 'updated_at', 'stems', 'extra'],
   photos:   ['id', 'group_id', 'date', 'cond_id', 'cond_name', 'file_id', 'url', 'caption', 'created_at'],
-  reports:  ['group_id', 'data', 'submitted_at', 'updated_at'],
+  reports:  ['group_id', 'data', 'submitted_at', 'updated_at', 'data2', 'data3'],
+  ai_log:   ['id', 'group_id', 'kind', 'input', 'output', 'model', 'ok', 'created_at', 'ref'],
   sessions: ['token', 'role', 'group_id', 'created_at']
 };
 var SESSION_DAYS = 120;
@@ -152,7 +153,7 @@ function route_(method, path, q, b, token) {
   if (path === '/api/me') return me_(S);
 
   // ---- 학생 ----
-  if (path === '/api/s/all') { var gA = needS(); return { me: me_(S), plan: getPlan_(gA), records: myRecords_(gA), photos: rows_('photos').filter(function (r) { return Number(r.group_id) === gA; }).map(photo_).sort(byPhoto_), report: getReport_(gA) }; }
+  if (path === '/api/s/all') { var gA = needS(); return { me: me_(S), plan: getPlan_(gA), records: myRecords_(gA), photos: rows_('photos').filter(function (r) { return Number(r.group_id) === gA; }).map(photo_).sort(byPhoto_), report: getReport_(gA), ai: { status: aiStatus_(), log: aiMyLog_(gA) } }; }
   if (path === '/api/records/bulk' && method === 'PUT') return saveRecords_(needS(), b);
   if (path === '/api/plan' && method === 'GET') return getPlan_(needS());
   if (path === '/api/plan' && method === 'PUT') return savePlan_(needS(), b);
@@ -166,6 +167,8 @@ function route_(method, path, q, b, token) {
   if (path === '/api/report' && method === 'GET') return getReport_(needS());
   if (path === '/api/report' && method === 'PUT') return saveReport_(needS(), b);
   if (path === '/api/report/submit') return submitReport_(needS());
+  if (path === '/api/ai' && method === 'POST') return ai_(needS(), b);
+  if (path === '/api/ai/log') return aiMyLog_(needS());
 
   // ---- 교사 ----
   if (path.indexOf('/api/t/') === 0) needT();
@@ -173,6 +176,9 @@ function route_(method, path, q, b, token) {
   if (path === '/api/t/records') return tRecords_(q);
   if (path === '/api/t/photos') return tPhotos_(q);
   if (path === '/api/t/reports') return tReports_();
+  if (path === '/api/t/ai' && method === 'GET') return tAi_();
+  if (path === '/api/t/ai' && method === 'POST') return tAiSet_(b);
+  if (path === '/api/t/ai/test') return tAiTest_();
   if ((m = path.match(/^\/api\/t\/reports\/(\d+)\/reopen$/))) return withLock_(function () {
     var r = rows_('reports').filter(function (x) { return x.group_id === m[1]; })[0]; if (r) { r.submitted_at = null; update_('reports', r._row, r); } return { ok: true }; });
   if ((m = path.match(/^\/api\/t\/plans\/(\d+)\/unlock$/))) return withLock_(function () {
@@ -386,7 +392,7 @@ function deletePhotos_(pred) {
 /* ================= 보고서 ================= */
 function getReport_(gid) {
   var r = rows_('reports').filter(function (x) { return Number(x.group_id) === gid; })[0];
-  return { data: r ? parse_(r.data, {}) : {}, submitted_at: r ? r.submitted_at : null, updated_at: r ? r.updated_at : null };
+  return { data: r ? parse_(String(r.data || '') + String(r.data2 || '') + String(r.data3 || ''), {}) : {}, submitted_at: r ? r.submitted_at : null, updated_at: r ? r.updated_at : null };
 }
 function saveReport_(gid, b) {
   return withLock_(function () {
@@ -394,7 +400,9 @@ function saveReport_(gid, b) {
     if (r && r.submitted_at) fail_(409, '제출한 보고서는 고칠 수 없어요. 선생님께 말씀드려 주세요.');
     var data = {}, src = b.data || {};
     for (var k in src) if (/^[a-z_0-9]{1,30}$/.test(k)) data[k] = String(src[k]).slice(0, 5000);
-    var row = { group_id: gid, data: JSON.stringify(data), submitted_at: null, updated_at: now_() };
+    var js = JSON.stringify(data);
+    if (js.length > 135000) fail_(413, '보고서 내용이 너무 길어요. 긴 칸을 조금 줄여 주세요.');
+    var row = { group_id: gid, data: js.slice(0, 45000), data2: js.slice(45000, 90000), data3: js.slice(90000), submitted_at: null, updated_at: now_() };
     if (r) update_('reports', r._row, row); else insert_('reports', row);
     return { ok: true, updated_at: row.updated_at };
   });
@@ -490,7 +498,7 @@ function resetPin_(gid) {
 function deleteGroupData_(gids) {
   var has = function (r) { return gids.indexOf(Number(r.group_id)) >= 0; };
   removeWhere_('photos', has).forEach(function (r) { try { DriveApp.getFileById(r.file_id).setTrashed(true); } catch (e) {} });
-  ['records', 'plans', 'reports'].forEach(function (t) { removeWhere_(t, has); });
+  ['records', 'plans', 'reports', 'ai_log'].forEach(function (t) { removeWhere_(t, has); });
   var cache = CacheService.getScriptCache();
   removeWhere_('sessions', function (s) { return s.role === 'student' && has(s); }).forEach(function (s) { cache.remove('s:' + s.token); });
 }
@@ -505,6 +513,124 @@ function deleteClass_(cid) {
     removeWhere_('classes', function (c) { return Number(c.id) === cid; });
     return { ok: true };
   });
+}
+
+
+/* ================= AI (Gemini) ================= */
+// 스크립트 속성: GEMINI_API_KEY (교사 화면에서 넣음), GEMINI_MODEL (기본 gemini-2.5-flash), AI_DAILY_LIMIT (모둠별 하루 횟수, 기본 60)
+var AI_KINDS = {
+  tutor:    { json: false, max: 700 },
+  design:   { json: true,  max: 1800 },
+  photo:    { json: true,  max: 900 },
+  journal:  { json: false, max: 700 },
+  analysis: { json: true,  max: 1800 },
+  feedback: { json: true,  max: 2000 },
+  explain:  { json: false, max: 700 }
+};
+var AI_COMMON = '너는 경기도 율정중학교 「싹·틔·움」 무씨 발아 탐구에서 중학생 모둠을 돕는 과학 탐구 도우미 "싹싹이"야. ' +
+  '항상 한국어 존댓말(~해요체)로, 중학생이 이해할 쉬운 말로 짧게 써. 학생 대신 답이나 문장을 완성해 주지 말고, 학생이 스스로 판단하도록 근거와 질문을 줘. ' +
+  '주어진 자료에 없는 수치나 사실을 지어내지 마. 확실하지 않으면 "확인이 필요해요"라고 말해. 개인정보(실명, 학교, 연락처)는 묻지도 쓰지도 마. ' +
+  '탐구와 상관없는 요청, 위험하거나 부적절한 요청은 정중히 거절하고 탐구로 돌아오게 해.';
+var AI_SYS = {
+  tutor: '역할: 문답 튜터. 학생 모둠이 무씨 발아 실험의 탐구 질문과 가설을 다듬도록 소크라테스식으로 질문해. ' +
+    '한 번에 2~4문장, 질문은 1~2개만. 정답 문장을 대신 써 주지 마. 점검할 관점: ①바꾸는 것(조작변인)이 하나인가 ②결과로 무엇을 어떻게 잴 것인가(종속변인, 단위) ' +
+    '③같게 할 것(통제변인) ④1~2주 안에 교실에서 할 수 있는가 ⑤가설에 근거가 있는가. 학생 생각이 좋으면 구체적으로 칭찬하고 다음 단계로 이끌어.',
+  design: '역할: 탐구 설계서 점검. 아래 설계서를 7가지 기준으로 평가해 JSON만 출력해. 기준: 탐구 질문, 가설과 근거, 조작변인과 조건, 종속변인과 측정 방법, 통제변인, 반복과 표본 수, 안전과 제외 기준. ' +
+    '형식: {"items":[{"criterion":"기준 이름","level":"잘함|보완|부족","comment":"설계서 내용을 근거로 1~2문장","question":"스스로 고쳐 보게 하는 질문 1개"}],"strengths":["잘한 점 2개"],"priority":"가장 먼저 고칠 것 1문장"}. ' +
+    '대신 고쳐 쓴 문장을 주지 마.',
+  photo: '역할: 사진 판독 보조. 무씨 발아 실험 접시 사진을 보고 JSON만 출력해. ' +
+    '형식: {"seeds_visible":숫자 또는 null,"germinated_estimate":숫자 또는 null,"features":["뿌리, 뿌리털, 떡잎, 곰팡이, 바닥지 상태 등 사진에서 보이는 특징 2~4개"],"cautions":["사진만으로 판단하기 어려운 점 1~2개"],"confidence":"높음|보통|낮음","tip":"다음 사진을 더 잘 찍는 방법 1문장"}. ' +
+    '싹 튼 기준은 뿌리가 껍질 밖으로 보이게 나온 것. 셀 수 없으면 null. 학생 기록이 주어져도 사진에 보이는 것만으로 판단해.',
+  journal: '역할: 관찰 일지 피드백. 학생 관찰 일지를 읽고 ①잘 쓴 점 1가지 ②객관적 관찰(본 것)과 해석(생각)을 구분하도록 돕는 조언 ③수치·단위·비교를 더할 곳 ④다음 관찰에서 볼 것 1가지를 짧은 글머리표 4줄로 써. 일지를 대신 고쳐 쓰지 마.',
+  analysis: '역할: 데이터 분석 도우미. 아래 무씨 발아 실험 요약 통계를 보고 JSON만 출력해. ' +
+    '형식: {"claims":[{"claim":"데이터에서 읽을 수 있는 주장 1문장","evidence":"근거가 된 수치(주어진 값만)","caution":"이 주장을 받아들이기 전에 확인할 점"}] (3~4개),"patterns":["눈에 띄는 경향 1~2개"],"next_checks":["학생이 직접 확인해 볼 것 2개"]}. ' +
+    '주어진 수치만 쓰고, p값과 효과크기를 함께 해석하며, 인과관계를 단정하지 마.',
+  feedback: '역할: 결과 보고서 피드백. 루브릭 5개 기준(질문·가설·결론의 일관성, 데이터 근거, 통계 해석, 과학적 설명, 한계와 개선)으로 평가해 JSON만 출력해. ' +
+    '형식: {"criteria":[{"name":"기준","level":1~4 숫자,"good":"잘한 점 1문장(보고서 표현 인용 가능)","improve":"보완할 점 1문장","question":"스스로 고치게 하는 질문"}],"overall":"전체 평 2문장"}. 4=매우 잘함, 1=많이 보완. 대신 고쳐 쓰지 마.',
+  explain: '역할: 개념 설명. 학생이 묻는 과학 개념이나 통계 용어를 무씨 실험 예로 3~5문장 안에 설명하고, 이해했는지 확인하는 질문 1개로 끝내.'
+};
+function aiStatus_() {
+  var key = prop_('GEMINI_API_KEY');
+  return { on: !!key, model: prop_('GEMINI_MODEL') || 'gemini-2.5-flash', limit: Number(prop_('AI_DAILY_LIMIT')) || 60 };
+}
+function aiLogOut_(r) { return { id: Number(r.id), kind: r.kind, q: r.input, a: r.output, ok: r.ok === '1', created_at: r.created_at, ref: r.ref || '' }; }
+function aiMyLog_(gid) {
+  return rows_('ai_log').filter(function (r) { return Number(r.group_id) === gid; }).map(aiLogOut_).sort(function (a, b) { return b.id - a.id; }).slice(0, 120);
+}
+function ai_(gid, b) {
+  var kind = String(b.kind || ''), K = AI_KINDS[kind];
+  if (!K) fail_(400, '없는 AI 기능이에요.');
+  var st = aiStatus_();
+  if (!st.on) return { fallback: true, reason: 'nokey' };
+  var today = now_().slice(0, 10);
+  var used = rows_('ai_log').filter(function (r) { return Number(r.group_id) === gid && String(r.created_at).slice(0, 10) === today; }).length;
+  if (used >= st.limit) fail_(429, '오늘 AI 사용 횟수(' + st.limit + '번)를 다 썼어요. 내일 다시 쓰거나 선생님께 말씀드려요.');
+  var ctx = String(b.context || '').slice(0, 12000), q = String(b.q || '').slice(0, 1500);
+  var contents = [];
+  if (kind === 'tutor') {
+    (b.history || []).slice(-12).forEach(function (h) { contents.push({ role: h.role === 'model' ? 'model' : 'user', parts: [{ text: String(h.text || '').slice(0, 1500) }] }); });
+    contents.push({ role: 'user', parts: [{ text: (contents.length ? '' : '[우리 모둠 설계서 요약]\n' + ctx + '\n\n') + q }] });
+  } else if (kind === 'photo') {
+    var ph = rows_('photos').filter(function (r) { return r.id === String(b.photoId) && Number(r.group_id) === gid; })[0];
+    if (!ph) fail_(404, '사진을 찾을 수 없어요.');
+    var blob = DriveApp.getFileById(ph.file_id).getBlob();
+    contents.push({ role: 'user', parts: [{ inlineData: { mimeType: blob.getContentType() || 'image/jpeg', data: Utilities.base64Encode(blob.getBytes()) } }, { text: ctx || '이 접시를 판독해 주세요.' }] });
+    q = '사진 #' + ph.id + ' (' + ph.date + ' ' + ph.cond_name + ')';
+  } else {
+    contents.push({ role: 'user', parts: [{ text: ctx + (q ? '\n\n[학생 질문] ' + q : '') }] });
+  }
+  var res = gemini_(st.model, AI_COMMON + '\n\n' + AI_SYS[kind], contents, K);
+  var json = null;
+  if (K.json && res.text) { try { json = JSON.parse(res.text.replace(/^```(?:json)?\s*|\s*```$/g, '')); } catch (e) { json = null; } }
+  var row = withLock_(function () {
+    var r = { id: nextId_('ai_log'), group_id: gid, kind: kind, input: (q || ctx).slice(0, 3000), output: String(res.text || '').slice(0, 8000), model: res.model, ok: res.text ? '1' : '0', created_at: now_(), ref: String(b.ref || '').slice(0, 60) };
+    insert_('ai_log', r); return r;
+  });
+  if (!res.text) fail_(502, 'AI가 답하지 못했어요. 잠시 뒤 다시 해 보세요.' + (res.err ? ' (' + res.err + ')' : ''));
+  return { text: res.text, json: json, model: res.model, log: aiLogOut_(toStr_(row)), used: used + 1, limit: st.limit };
+}
+function gemini_(model, sys, contents, K) {
+  var key = prop_('GEMINI_API_KEY'), tries = [model].concat(model === 'gemini-flash-latest' ? [] : ['gemini-flash-latest']), last = '';
+  for (var i = 0; i < tries.length; i++) {
+    var gc = { temperature: 0.4, maxOutputTokens: K.max + 400 };
+    if (K.json) gc.responseMimeType = 'application/json';
+    if (/2\.5-flash/.test(tries[i])) gc.thinkingConfig = { thinkingBudget: 0 };
+    var resp = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(tries[i]) + ':generateContent', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key },
+      payload: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: contents, generationConfig: gc,
+        safetySettings: ['HARM_CATEGORY_HARASSMENT', 'HARM_CATEGORY_HATE_SPEECH', 'HARM_CATEGORY_SEXUALLY_EXPLICIT', 'HARM_CATEGORY_DANGEROUS_CONTENT'].map(function (c) { return { category: c, threshold: 'BLOCK_LOW_AND_ABOVE' }; }) })
+    });
+    var code = resp.getResponseCode(), body = parse_(resp.getContentText(), {});
+    if (code === 200) {
+      var c = (body.candidates || [])[0], text = c && c.content ? (c.content.parts || []).map(function (p) { return p.text || ''; }).join('') : '';
+      return { text: text, model: tries[i], err: text ? '' : '안전 필터 또는 빈 응답' };
+    }
+    last = (body.error && body.error.message || ('HTTP ' + code)).slice(0, 120);
+    if (code === 400 && /API key/i.test(last)) return { text: '', model: tries[i], err: 'AI 키가 올바르지 않아요' };
+    if (code !== 404) break;
+  }
+  return { text: '', model: model, err: last };
+}
+function tAi_() {
+  var st = aiStatus_(), key = prop_('GEMINI_API_KEY'), nm = nickMap_(), today = now_().slice(0, 10), use = {};
+  var logs = rows_('ai_log');
+  logs.forEach(function (r) { var u = use[r.group_id] || (use[r.group_id] = { total: 0, today: 0, kinds: {} }); u.total++; if (String(r.created_at).slice(0, 10) === today) u.today++; u.kinds[r.kind] = (u.kinds[r.kind] || 0) + 1; });
+  return { status: st, keyMask: key ? key.slice(0, 4) + '••••' + key.slice(-4) : '', usage: Object.keys(use).map(function (g) { return { group_id: Number(g), nickname: (nm[g] || {}).nickname || '(지운 모둠)', total: use[g].total, today: use[g].today, kinds: use[g].kinds }; }),
+    logs: logs.map(function (r) { var o = aiLogOut_(r); o.group_id = Number(r.group_id); o.nickname = (nm[r.group_id] || {}).nickname || ''; o.model = r.model; return o; }).sort(function (a, b) { return b.id - a.id; }).slice(0, 300) };
+}
+function tAiSet_(b) {
+  var P = PropertiesService.getScriptProperties();
+  if (b.clearKey) P.deleteProperty('GEMINI_API_KEY');
+  if (b.key) { var k = String(b.key).trim(); if (!/^[A-Za-z0-9_\-]{20,80}$/.test(k)) fail_(400, 'AI 키 형식이 맞지 않아요. Google AI Studio에서 받은 키를 그대로 붙여 넣어 주세요.'); P.setProperty('GEMINI_API_KEY', k); }
+  if (b.model) { var md = String(b.model).trim(); if (!/^[a-z0-9.\-]{3,60}$/.test(md)) fail_(400, '모델 이름이 맞지 않아요.'); P.setProperty('GEMINI_MODEL', md); }
+  if (b.limit != null && b.limit !== '') P.setProperty('AI_DAILY_LIMIT', String(Math.max(1, Math.min(500, Number(b.limit) || 60))));
+  return tAi_();
+}
+function tAiTest_() {
+  var st = aiStatus_(); if (!st.on) fail_(400, 'AI 키를 먼저 저장해 주세요.');
+  var r = gemini_(st.model, AI_COMMON, [{ role: 'user', parts: [{ text: '연결 확인: "연결됐어요"라고만 답해요.' }] }], { json: false, max: 50 });
+  if (!r.text) fail_(502, '연결 실패: ' + r.err);
+  return { ok: true, text: r.text, model: r.model };
 }
 
 /** 처음 한 번 실행: 시트 탭을 만들고 권한(드라이브·시트)을 허용합니다. */
