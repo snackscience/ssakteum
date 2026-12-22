@@ -51,28 +51,36 @@ function doPost(e) {
   }
 }
 
+// 붐빌 때(503·429·500)는 잠깐 기다렸다 다시, 그래도 안 되면 다른 모델로 넘어가요.
 function gemini_(req) {
-  var key = prop_('GEMINI_API_KEY'), model = String(req.model || 'gemini-2.5-flash'), tries = model === 'gemini-flash-latest' ? [model] : [model, 'gemini-flash-latest'], last = '';
+  var key = prop_('GEMINI_API_KEY'), model = String(req.model || 'gemini-2.5-flash');
+  var tries = [model, 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'].filter(function (m, i, a) { return a.indexOf(m) === i; });
+  var last = '', started = Date.now();
   for (var i = 0; i < tries.length; i++) {
-    var gc = { temperature: 0.4, maxOutputTokens: (Number(req.max) || 800) + 400 };
-    if (req.json) gc.responseMimeType = 'application/json';
-    if (/2\.5-flash/.test(tries[i])) gc.thinkingConfig = { thinkingBudget: 0 };
-    var resp = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(tries[i]) + ':generateContent', {
-      method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key },
-      payload: JSON.stringify({ systemInstruction: { parts: [{ text: String(req.sys || '') }] }, contents: req.contents, generationConfig: gc,
-        safetySettings: ['HARM_CATEGORY_HARASSMENT', 'HARM_CATEGORY_HATE_SPEECH', 'HARM_CATEGORY_SEXUALLY_EXPLICIT', 'HARM_CATEGORY_DANGEROUS_CONTENT'].map(function (c) { return { category: c, threshold: 'BLOCK_LOW_AND_ABOVE' }; }) })
-    });
-    var code = resp.getResponseCode(), body = {};
-    try { body = JSON.parse(resp.getContentText()); } catch (e) {}
-    if (code === 200) {
-      var c = (body.candidates || [])[0], text = c && c.content ? (c.content.parts || []).map(function (p) { return p.text || ''; }).join('') : '';
-      return { text: text, model: tries[i], err: text ? '' : '안전 필터 또는 빈 응답' };
+    for (var attempt = 0; attempt < 2; attempt++) {
+      if (Date.now() - started > 45000) return { text: '', model: model, err: last || '응답이 너무 늦어요' };
+      var gc = { temperature: 0.4, maxOutputTokens: (Number(req.max) || 800) + 400 };
+      if (req.json) gc.responseMimeType = 'application/json';
+      if (/2\.5-flash/.test(tries[i])) gc.thinkingConfig = { thinkingBudget: 0 };
+      var resp = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(tries[i]) + ':generateContent', {
+        method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key },
+        payload: JSON.stringify({ systemInstruction: { parts: [{ text: String(req.sys || '') }] }, contents: req.contents, generationConfig: gc,
+          safetySettings: ['HARM_CATEGORY_HARASSMENT', 'HARM_CATEGORY_HATE_SPEECH', 'HARM_CATEGORY_SEXUALLY_EXPLICIT', 'HARM_CATEGORY_DANGEROUS_CONTENT'].map(function (c) { return { category: c, threshold: 'BLOCK_LOW_AND_ABOVE' }; }) })
+      });
+      var code = resp.getResponseCode(), body = {};
+      try { body = JSON.parse(resp.getContentText()); } catch (e) {}
+      if (code === 200) {
+        var c = (body.candidates || [])[0], text = c && c.content ? (c.content.parts || []).map(function (p) { return p.text || ''; }).join('') : '';
+        return { text: text, model: tries[i], err: text ? '' : '안전 필터 또는 빈 응답' };
+      }
+      last = (body.error && body.error.message || ('HTTP ' + code)).slice(0, 160);
+      if (code === 400 && /API key/i.test(last)) return { text: '', model: tries[i], err: 'Gemini 키가 올바르지 않아요' };
+      if (code === 503 || code === 429 || code === 500) { if (attempt === 0) { Utilities.sleep(1500); continue; } break; } // 붐빔 → 한 번 더, 그다음 모델로
+      if (code === 404) break; // 없는 모델 → 다음 모델
+      return { text: '', model: tries[i], err: last };
     }
-    last = (body.error && body.error.message || ('HTTP ' + code)).slice(0, 160);
-    if (code === 400 && /API key/i.test(last)) return { text: '', model: tries[i], err: 'Gemini 키가 올바르지 않아요' };
-    if (code !== 404) break;
   }
-  return { text: '', model: model, err: last };
+  return { text: '', model: model, err: 'Gemini가 지금 붐벼요. 1~2분 뒤 다시 해 보세요.' };
 }
 
 function prop_(k) { return PropertiesService.getScriptProperties().getProperty(k) || ''; }
