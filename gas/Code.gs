@@ -168,6 +168,7 @@ function route_(method, path, q, b, token) {
   if (path === '/api/report' && method === 'PUT') return saveReport_(needS(), b);
   if (path === '/api/report/submit') return submitReport_(needS());
   if (path === '/api/ai' && method === 'POST') return ai_(needS(), b);
+  if (path === '/api/ai/save' && method === 'POST') return aiSave_(needS(), b);
   if (path === '/api/ai/log') return aiMyLog_(needS());
 
   // ---- 교사 ----
@@ -178,7 +179,7 @@ function route_(method, path, q, b, token) {
   if (path === '/api/t/reports') return tReports_();
   if (path === '/api/t/ai' && method === 'GET') return tAi_();
   if (path === '/api/t/ai' && method === 'POST') return tAiSet_(b);
-  if (path === '/api/t/ai/test') return tAiTest_();
+  if (path === '/api/t/ai/sign') return tAiSign_(b);
   if ((m = path.match(/^\/api\/t\/reports\/(\d+)\/reopen$/))) return withLock_(function () {
     var r = rows_('reports').filter(function (x) { return x.group_id === m[1]; })[0]; if (r) { r.submitted_at = null; update_('reports', r._row, r); } return { ok: true }; });
   if ((m = path.match(/^\/api\/t\/plans\/(\d+)\/unlock$/))) return withLock_(function () {
@@ -517,7 +518,8 @@ function deleteClass_(cid) {
 
 
 /* ================= AI (Gemini) ================= */
-// 스크립트 속성: GEMINI_API_KEY (교사 화면에서 넣음), GEMINI_MODEL (기본 gemini-2.5-flash), AI_DAILY_LIMIT (모둠별 하루 횟수, 기본 60)
+// AI는 개인 계정의 '중계 서버'(relay.gs)를 거쳐 Gemini로 가요. 학교 계정은 외부 연결이 막혀 있을 수 있어서예요.
+// 스크립트 속성: RELAY_URL, RELAY_SECRET (교사 화면에서 넣음), AI_KEY_SET, GEMINI_MODEL, AI_DAILY_LIMIT
 var AI_KINDS = {
   tutor:    { json: false, max: 700 },
   design:   { json: true,  max: 1800 },
@@ -549,24 +551,35 @@ var AI_SYS = {
     '형식: {"criteria":[{"name":"기준","level":1~4 숫자,"good":"잘한 점 1문장(보고서 표현 인용 가능)","improve":"보완할 점 1문장","question":"스스로 고치게 하는 질문"}],"overall":"전체 평 2문장"}. 4=매우 잘함, 1=많이 보완. 대신 고쳐 쓰지 마.',
   explain: '역할: 개념 설명. 학생이 묻는 과학 개념이나 통계 용어를 무씨 실험 예로 3~5문장 안에 설명하고, 이해했는지 확인하는 질문 1개로 끝내.'
 };
-function aiStatus_() {
-  var key = prop_('GEMINI_API_KEY');
-  return { on: !!key, model: prop_('GEMINI_MODEL') || 'gemini-2.5-flash', limit: Number(prop_('AI_DAILY_LIMIT')) || 60 };
-}
 function aiLogOut_(r) { return { id: Number(r.id), kind: r.kind, q: r.input, a: r.output, ok: r.ok === '1', created_at: r.created_at, ref: r.ref || '' }; }
 function aiMyLog_(gid) {
   return rows_('ai_log').filter(function (r) { return Number(r.group_id) === gid; }).map(aiLogOut_).sort(function (a, b) { return b.id - a.id; }).slice(0, 120);
 }
+function aiStatus_() {
+  return { on: !!(prop_('RELAY_URL') && prop_('RELAY_SECRET') && prop_('AI_KEY_SET') === '1'), model: prop_('GEMINI_MODEL') || 'gemini-2.5-flash', limit: Number(prop_('AI_DAILY_LIMIT')) || 60 };
+}
+function hex_(bytes) { return bytes.map(function (b) { return ((b + 256) % 256).toString(16).replace(/^(.)$/, '0$1'); }).join(''); }
+function sha_(s) { return hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8)); }
+function hmac_(s) { return hex_(Utilities.computeHmacSha256Signature(String(s), prop_('RELAY_SECRET'), Utilities.Charset.UTF_8)); }
+// 중계 서버로 보낼 요청에 서명
+function relayPack_(meta, req) {
+  var m = JSON.stringify(meta), r = JSON.stringify(req);
+  return { url: prop_('RELAY_URL'), payload: { op: 'ai', meta: m, req: r, sig: hmac_(m + '.' + sha_(r)) } };
+}
+function aiReq_(kind, contents) {
+  var K = AI_KINDS[kind];
+  return { model: aiStatus_().model, sys: AI_COMMON + '\n\n' + AI_SYS[kind], contents: contents, json: K.json, max: K.max };
+}
+// 학생 AI 요청: 서버가 프롬프트를 만들고 서명 → 브라우저가 중계 서버로 보냄 → 답을 /api/ai/save 로 기록
 function ai_(gid, b) {
-  var kind = String(b.kind || ''), K = AI_KINDS[kind];
-  if (!K) fail_(400, '없는 AI 기능이에요.');
+  var kind = String(b.kind || '');
+  if (!AI_KINDS[kind]) fail_(400, '없는 AI 기능이에요.');
   var st = aiStatus_();
   if (!st.on) return { fallback: true, reason: 'nokey' };
   var today = now_().slice(0, 10);
   var used = rows_('ai_log').filter(function (r) { return Number(r.group_id) === gid && String(r.created_at).slice(0, 10) === today; }).length;
   if (used >= st.limit) fail_(429, '오늘 AI 사용 횟수(' + st.limit + '번)를 다 썼어요. 내일 다시 쓰거나 선생님께 말씀드려요.');
-  var ctx = String(b.context || '').slice(0, 12000), q = String(b.q || '').slice(0, 1500);
-  var contents = [];
+  var ctx = String(b.context || '').slice(0, 12000), q = String(b.q || '').slice(0, 1500), contents = [];
   if (kind === 'tutor') {
     (b.history || []).slice(-12).forEach(function (h) { contents.push({ role: h.role === 'model' ? 'model' : 'user', parts: [{ text: String(h.text || '').slice(0, 1500) }] }); });
     contents.push({ role: 'user', parts: [{ text: (contents.length ? '' : '[우리 모둠 설계서 요약]\n' + ctx + '\n\n') + q }] });
@@ -579,58 +592,55 @@ function ai_(gid, b) {
   } else {
     contents.push({ role: 'user', parts: [{ text: ctx + (q ? '\n\n[학생 질문] ' + q : '') }] });
   }
-  var res = gemini_(st.model, AI_COMMON + '\n\n' + AI_SYS[kind], contents, K);
-  var json = null;
-  if (K.json && res.text) { try { json = JSON.parse(res.text.replace(/^```(?:json)?\s*|\s*```$/g, '')); } catch (e) { json = null; } }
+  var meta = { g: gid, k: kind, exp: Date.now() + 5 * 60 * 1000, n: Utilities.getUuid() };
+  var save = { meta: JSON.stringify(meta), q: (q || ctx).slice(0, 3000), ref: String(b.ref || '').slice(0, 60) };
+  save.sig = hmac_('save.' + save.meta + '.' + sha_(save.q));
+  return { relay: relayPack_(meta, aiReq_(kind, contents)), save: save };
+}
+// 중계 서버의 답을 기록
+function aiSave_(gid, b) {
+  var meta = parse_(b.meta, {});
+  if (hmac_('save.' + b.meta + '.' + sha_(b.q)) !== b.sig || Number(meta.g) !== gid) fail_(403, '확인할 수 없는 요청이에요.');
+  if (Number(meta.exp) + 10 * 60 * 1000 < Date.now()) fail_(400, '시간이 지난 요청이에요. 다시 해 보세요.');
+  var C = CacheService.getScriptCache(); if (C.get('n_' + meta.n)) fail_(409, '이미 기록된 요청이에요.'); C.put('n_' + meta.n, '1', 21600);
+  var kind = meta.k, K = AI_KINDS[kind] || {}, text = String(b.text || ''), json = null;
+  if (K.json && text) { try { json = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')); } catch (e) { json = null; } }
   var row = withLock_(function () {
-    var r = { id: nextId_('ai_log'), group_id: gid, kind: kind, input: (q || ctx).slice(0, 3000), output: String(res.text || '').slice(0, 8000), model: res.model, ok: res.text ? '1' : '0', created_at: now_(), ref: String(b.ref || '').slice(0, 60) };
+    var r = { id: nextId_('ai_log'), group_id: gid, kind: kind, input: String(b.q || ''), output: text.slice(0, 8000), model: String(b.model || '').slice(0, 60), ok: text ? '1' : '0', created_at: now_(), ref: String(b.ref || '').slice(0, 60) };
     insert_('ai_log', r); return r;
   });
-  if (!res.text) fail_(502, 'AI가 답하지 못했어요. 잠시 뒤 다시 해 보세요.' + (res.err ? ' (' + res.err + ')' : ''));
-  return { text: res.text, json: json, model: res.model, log: aiLogOut_(toStr_(row)), used: used + 1, limit: st.limit };
-}
-function gemini_(model, sys, contents, K) {
-  var key = prop_('GEMINI_API_KEY'), tries = [model].concat(model === 'gemini-flash-latest' ? [] : ['gemini-flash-latest']), last = '';
-  for (var i = 0; i < tries.length; i++) {
-    var gc = { temperature: 0.4, maxOutputTokens: K.max + 400 };
-    if (K.json) gc.responseMimeType = 'application/json';
-    if (/2\.5-flash/.test(tries[i])) gc.thinkingConfig = { thinkingBudget: 0 };
-    var resp = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(tries[i]) + ':generateContent', {
-      method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key },
-      payload: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: contents, generationConfig: gc,
-        safetySettings: ['HARM_CATEGORY_HARASSMENT', 'HARM_CATEGORY_HATE_SPEECH', 'HARM_CATEGORY_SEXUALLY_EXPLICIT', 'HARM_CATEGORY_DANGEROUS_CONTENT'].map(function (c) { return { category: c, threshold: 'BLOCK_LOW_AND_ABOVE' }; }) })
-    });
-    var code = resp.getResponseCode(), body = parse_(resp.getContentText(), {});
-    if (code === 200) {
-      var c = (body.candidates || [])[0], text = c && c.content ? (c.content.parts || []).map(function (p) { return p.text || ''; }).join('') : '';
-      return { text: text, model: tries[i], err: text ? '' : '안전 필터 또는 빈 응답' };
-    }
-    last = (body.error && body.error.message || ('HTTP ' + code)).slice(0, 120);
-    if (code === 400 && /API key/i.test(last)) return { text: '', model: tries[i], err: 'AI 키가 올바르지 않아요' };
-    if (code !== 404) break;
-  }
-  return { text: '', model: model, err: last };
+  var st = aiStatus_(), today = now_().slice(0, 10);
+  var used = rows_('ai_log').filter(function (r) { return Number(r.group_id) === gid && String(r.created_at).slice(0, 10) === today; }).length;
+  if (!text) fail_(502, 'AI가 답하지 못했어요. 잠시 뒤 다시 해 보세요.' + (b.err ? ' (' + String(b.err).slice(0, 120) + ')' : ''));
+  return { text: text, json: json, model: b.model, log: aiLogOut_(toStr_(row)), used: used, limit: st.limit };
 }
 function tAi_() {
-  var st = aiStatus_(), key = prop_('GEMINI_API_KEY'), nm = nickMap_(), today = now_().slice(0, 10), use = {};
+  var st = aiStatus_(), nm = nickMap_(), today = now_().slice(0, 10), use = {}, url = prop_('RELAY_URL');
   var logs = rows_('ai_log');
   logs.forEach(function (r) { var u = use[r.group_id] || (use[r.group_id] = { total: 0, today: 0, kinds: {} }); u.total++; if (String(r.created_at).slice(0, 10) === today) u.today++; u.kinds[r.kind] = (u.kinds[r.kind] || 0) + 1; });
-  return { status: st, keyMask: key ? key.slice(0, 4) + '••••' + key.slice(-4) : '', usage: Object.keys(use).map(function (g) { return { group_id: Number(g), nickname: (nm[g] || {}).nickname || '(지운 모둠)', total: use[g].total, today: use[g].today, kinds: use[g].kinds }; }),
+  return { status: st, relayUrl: url, hasSecret: !!prop_('RELAY_SECRET'), keySet: prop_('AI_KEY_SET') === '1',
+    usage: Object.keys(use).map(function (g) { return { group_id: Number(g), nickname: (nm[g] || {}).nickname || '(지운 모둠)', total: use[g].total, today: use[g].today, kinds: use[g].kinds }; }),
     logs: logs.map(function (r) { var o = aiLogOut_(r); o.group_id = Number(r.group_id); o.nickname = (nm[r.group_id] || {}).nickname || ''; o.model = r.model; return o; }).sort(function (a, b) { return b.id - a.id; }).slice(0, 300) };
 }
 function tAiSet_(b) {
   var P = PropertiesService.getScriptProperties();
-  if (b.clearKey) P.deleteProperty('GEMINI_API_KEY');
-  if (b.key) { var k = String(b.key).trim(); if (!/^[A-Za-z0-9_.\-]{20,300}$/.test(k)) fail_(400, 'AI 키 형식이 맞지 않아요. Google AI Studio에서 받은 키를 그대로 붙여 넣어 주세요.'); P.setProperty('GEMINI_API_KEY', k); }
+  P.deleteProperty('GEMINI_API_KEY'); // 키는 중계 서버에만 둬요
+  if (b.relayUrl != null) { var u = String(b.relayUrl).trim(); if (u && !/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_\-]+\/exec$/.test(u)) fail_(400, '중계 서버 주소는 https://script.google.com/macros/s/…/exec 형태여야 해요.'); if (u) P.setProperty('RELAY_URL', u); else P.deleteProperty('RELAY_URL'); }
+  if (b.relaySecret) { var s = String(b.relaySecret).trim(); if (!/^[A-Za-z0-9]{24,128}$/.test(s)) fail_(400, '중계 비밀값 형식이 맞지 않아요. 중계 서버의 setup 실행 기록에 나온 값을 그대로 붙여 넣어 주세요.'); P.setProperty('RELAY_SECRET', s); P.deleteProperty('AI_KEY_SET'); }
+  if (b.keySet != null) { if (b.keySet) P.setProperty('AI_KEY_SET', '1'); else P.deleteProperty('AI_KEY_SET'); }
   if (b.model) { var md = String(b.model).trim(); if (!/^[a-z0-9.\-]{3,60}$/.test(md)) fail_(400, '모델 이름이 맞지 않아요.'); P.setProperty('GEMINI_MODEL', md); }
   if (b.limit != null && b.limit !== '') P.setProperty('AI_DAILY_LIMIT', String(Math.max(1, Math.min(500, Number(b.limit) || 60))));
   return tAi_();
 }
-function tAiTest_() {
-  var st = aiStatus_(); if (!st.on) fail_(400, 'AI 키를 먼저 저장해 주세요.');
-  var r = gemini_(st.model, AI_COMMON, [{ role: 'user', parts: [{ text: '연결 확인: "연결됐어요"라고만 답해요.' }] }], { json: false, max: 50 });
-  if (!r.text) fail_(502, '연결 실패: ' + r.err);
-  return { ok: true, text: r.text, model: r.model };
+// 교사 화면이 중계 서버에 키를 저장하거나 연결 시험할 때 쓰는 서명
+function tAiSign_(b) {
+  if (!prop_('RELAY_URL') || !prop_('RELAY_SECRET')) fail_(400, '중계 서버 주소와 비밀값을 먼저 저장해 주세요.');
+  if (b.op === 'config') {
+    var meta = JSON.stringify({ op: 'config', exp: Date.now() + 5 * 60 * 1000, keyHash: String(b.keyHash || ''), clear: !!b.clear });
+    return { url: prop_('RELAY_URL'), payload: { op: 'config', meta: meta, sig: hmac_(meta) } };
+  }
+  return relayPack_({ g: 0, k: 'test', exp: Date.now() + 5 * 60 * 1000, n: Utilities.getUuid() },
+    { model: aiStatus_().model, sys: AI_COMMON, contents: [{ role: 'user', parts: [{ text: '연결 확인: "연결됐어요"라고만 답해요.' }] }], json: false, max: 50 });
 }
 
 /** 처음 한 번 실행: 시트 탭을 만들고 권한(드라이브·시트)을 허용합니다. */
