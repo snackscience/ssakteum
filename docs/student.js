@@ -57,7 +57,24 @@ function loadDoc() {
   ensureDoc();
   SAVED = docData();
 }
-let SAVED = {};
+let SAVED = {}, LASTPULL = 0;
+async function pullFresh(force) {
+  if (SAMPLE_MODE || saving || (!force && Date.now() - LASTPULL < 20000)) return;
+  LASTPULL = Date.now();
+  try {
+    const r = await api('/api/report'), S = r.data || {}, local = docData(), merged = {};
+    let changed = false;
+    new Set([...Object.keys(S), ...Object.keys(local)]).forEach(k => {
+      const mine = local[k] !== undefined && local[k] !== SAVED[k];   // 내가 고친 뒤 아직 안 보낸 칸은 그대로
+      merged[k] = mine ? local[k] : (S[k] !== undefined ? S[k] : local[k]);
+      if (!mine && S[k] !== undefined && S[k] !== local[k]) changed = true;
+    });
+    if (!changed) return;
+    REPORT.data = merged; loadDoc(); SAVED = { ...S };
+    const a = document.activeElement; if (!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName))) { const y = scrollY; route(); scrollTo(0, y); }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pullFresh(true); });
 function ensureDoc() {
   const T = D.team; T.no ||= ''; T.members ||= ROLES.map(r => ({ sid: '', name: '', role: r }));
   const G = D.design;
@@ -93,7 +110,7 @@ async function saveNow() {
   try {
     const all = docData(), patch = {}; Object.keys(all).forEach(k => { if (all[k] !== SAVED[k]) patch[k] = all[k]; });
     if (Object.keys(patch).length) { await api('/api/report', { method: 'PUT', body: { patch } }); Object.assign(SAVED, patch); }
-    setSave('saved');
+    setSave('saved'); Object.keys(patch).forEach(k => { if (k.startsWith('rf_')) { const st = $('#rfst_' + k.slice(3)); if (st) st.textContent = '저장됨'; } });
   }
   catch (e) { setSave('error'); toast(e.message); }
   saving = false; if (again) { again = false; saveNow(); }
@@ -187,26 +204,28 @@ const realApi = api;
 api = async function (path, opt = {}) { return SAMPLE_MODE ? sampleApi(path, opt) : realApi(path, opt); };
 /* 페이지마다 활동 사진 · 생각하고 느낀 점 */
 const RPAGES = ['guide', 'team', 'theory', 'design', 'journal', 'table', 'analysis', 'stats', 'grow'];
-const rcid = r => 'R' + r.slice(0, 11);
+const rcid = r => 'R' + r.slice(0, 8);
 function reflHTML(r) {
   const mem = D.team.members.map((m, i) => i).filter(i => filled(D.team.members[i].name) || i < 3), me = getMe();
-  const ph = PHOTOS.filter(p => p.cond_id === rcid(r));
+  const shared = PHOTOS.filter(p => p.cond_id === rcid(r));
   return `<div class="sec reflsec"><h3>활동 사진 · 생각하고 느낀 점</h3>
-    <div class="row"><label class="btn upl">활동 사진 올리기<input type="file" accept="image/*" id="rfUp" hidden></label><span class="muted small">활동하는 모습이나 결과물을 찍어 올려요. 얼굴이 나오지 않게 찍어요.</span></div>
-    <div class="phs" style="margin-top:10px">${ph.map(p => `<div class="ph"><img src="${esc(p.url)}" alt="" data-src="${esc(p.url)}"><span>${esc((p.date || '').slice(5))}</span><button class="phdel" data-rdel="${p.id}" aria-label="삭제">×</button></div>`).join('') || '<span class="muted small">아직 사진이 없어요.</span>'}</div>
-    <div class="rfgrid">${mem.map(i => `<div class="rf ${String(i) === me ? 'mine' : ''}"><label class="f"><i style="background:${PCOL[i % PCOL.length]}"></i>${esc(memName(i))}의 생각과 느낌</label>
-      <textarea class="in" rows="3" data-rf="rf_${r}_${i}" placeholder="이 활동을 하며 새로 알게 된 것, 궁금한 것, 어려웠던 점, 느낀 점을 써요.">${esc(D.rf['rf_' + r + '_' + i] || '')}</textarea></div>`).join('')}</div>
-    <div class="muted small">모둠원마다 자기 칸에 써요. 동시에 써도 서로 지워지지 않아요.</div></div>`;
+    <div class="muted small">모둠원마다 자기 칸에 사진을 올리고 생각과 느낌을 써요. 칸마다 따로 저장돼서 동시에 써도 서로 지워지지 않아요. 사진에는 얼굴이 나오지 않게 해요.</div>
+    <div class="rfgrid">${mem.map(i => { const ph = PHOTOS.filter(p => p.cond_id === rcid(r) + i);
+      return `<div class="rf ${String(i) === me ? 'mine' : ''}"><div class="rf-h"><i style="background:${PCOL[i % PCOL.length]}"></i><b>${esc(memName(i))}</b><span class="rf-st" id="rfst_${r}_${i}"></span></div>
+        <div class="phs">${ph.map(p => `<div class="ph"><img src="${esc(p.url)}" alt="" data-src="${esc(p.url)}"><span>${esc((p.date || '').slice(5))}</span><button class="phdel" data-rdel="${p.id}" aria-label="삭제">×</button></div>`).join('')}</div>
+        <label class="btn sm upl">사진 올리기<input type="file" accept="image/*" data-rup="${i}" hidden></label>
+        <textarea class="in" rows="3" data-rf="rf_${r}_${i}" placeholder="새로 알게 된 것, 궁금한 것, 어려웠던 점, 느낀 점을 써요.">${esc(D.rf['rf_' + r + '_' + i] || '')}</textarea></div>`; }).join('')}</div>
+    ${shared.length ? `<div class="muted small" style="margin-top:8px">모둠 공동 사진</div><div class="phs">${shared.map(p => `<div class="ph"><img src="${esc(p.url)}" alt="" data-src="${esc(p.url)}"><span>${esc((p.date || '').slice(5))}</span><button class="phdel" data-rdel="${p.id}" aria-label="삭제">×</button></div>`).join('')}</div>` : ''}</div>`;
 }
 function appendExtras(r) {
   $$('#view .reflsec, #view .pager').forEach(e => e.remove());
   if (RPAGES.includes(r)) {
     V().insertAdjacentHTML('beforeend', reflHTML(r));
-    $$('#view [data-rf]').forEach(t => t.addEventListener('input', () => { D.rf[t.dataset.rf] = t.value; dirty(); }));
+    $$('#view [data-rf]').forEach(t => t.addEventListener('input', () => { D.rf[t.dataset.rf] = t.value; const st = $('#rfst_' + t.dataset.rf.slice(3)); if (st) st.textContent = SAMPLE_MODE ? '샘플·저장 안 함' : '저장 대기…'; dirty(); }));
     $$('#view .reflsec .ph img').forEach(i => i.onclick = () => lightbox(i.dataset.src, ''));
     $$('#view [data-rdel]').forEach(b => b.onclick = async () => { if (!confirm('이 사진을 지울까요?')) return; try { await api('/api/photos/' + b.dataset.rdel, { method: 'DELETE' }); PHOTOS = PHOTOS.filter(p => String(p.id) !== b.dataset.rdel); appendExtras(r); } catch (e) { toast(e.message); } });
-    $('#rfUp').onchange = async e => { const f = e.target.files[0]; if (!f) return; toast('사진을 올리는 중…');
-      try { PHOTOS.unshift(await api('/api/photos', { method: 'POST', body: { data: await toDataURL(await shrinkImage(f)), date: todayKST(), cond_id: rcid(r), cond_name: '활동·' + TITLE[r], caption: TITLE[r] } })); toast('사진을 올렸어요.'); appendExtras(r); } catch (er) { toast(er.message); } };
+    $$('#view [data-rup]').forEach(inp => inp.onchange = async e => { const f = e.target.files[0]; if (!f) return; const i = inp.dataset.rup; toast('사진을 올리는 중…');
+      try { PHOTOS.unshift(await api('/api/photos', { method: 'POST', body: { data: await toDataURL(await shrinkImage(f)), date: todayKST(), cond_id: rcid(r) + i, cond_name: '활동·' + TITLE[r] + '·' + memName(i), caption: TITLE[r] } })); toast('사진을 올렸어요.'); appendExtras(r); } catch (er) { toast(er.message); } });
   }
   if (FLOW.includes(r)) V().insertAdjacentHTML('beforeend', pager(r));
 }
@@ -240,6 +259,7 @@ const VIEWS = {};
 function route_pager() { appendExtras((location.hash || '#home').slice(1).split('?')[0]); }
 function route() {
   const r = (location.hash || '#home').slice(1).split('?')[0];
+  setTimeout(() => pullFresh(false), 50);
   const fn = VIEWS[r] ? r : 'home';
   toggleMega(false); shell(fn); VIEWS[fn]();
   if (SAMPLE_MODE) V().insertAdjacentHTML('afterbegin', '<div class="sample-bar"><b>샘플 보기</b> · 완성된 예시 모둠(새싹연구소)의 활동지예요. 고쳐 볼 수는 있지만 저장되지 않아요. 위쪽 ‘샘플 보기’ 체크를 풀면 우리 모둠으로 돌아가요.</div>');
@@ -346,10 +366,11 @@ VIEWS.theory = function () {
   <div class="sec"><table class="kvt">
     <tr><th>무의 생물학적 특징</th><td>무(<i>Raphanus sativus</i> L.)는 십자화과(배추과)에 속하는 식물로, 씨앗을 통해 번식합니다. 비교적 발아가 빠르고 초기 생장 과정에서 나타나는 변화를 쉽게 관찰할 수 있어 식물의 발아 및 생장 조건을 비교하는 탐구에 적합합니다.</td></tr>
     <tr><th>무씨의 구조</th><td><b>종피</b>: 씨앗의 내부를 보호합니다.<br><b>떡잎</b>: 발아와 초기 생장에 필요한 양분을 저장하고 공급합니다.<br><b>배</b>: 새로운 식물체로 자라는 부분으로 어린뿌리, 어린줄기 등을 포함합니다.</td></tr></table>
-    <img class="figure" src="img/seed.jpg" alt="무씨의 구조와 발아 과정 그림"></div>
+    <img class="figure" src="img/seed-diagram.svg?v=2" alt="무씨의 구조(종피, 떡잎, 어린뿌리, 어린줄기)와 싹이 트고 자라는 과정, 뿌리와 줄기 길이 재는 곳">
+    <details style="margin-top:10px"><summary class="small" style="cursor:pointer;color:var(--pri);font-weight:700">활동지 원래 그림 보기</summary><img class="figure" src="img/seed.jpg" alt="활동지의 무씨 구조 그림"></details></div>
   <div class="sec"><h3>탐구 데이터 계산 방법</h3><div class="formulas">
     <div><b>발아율(%)</b> = 발아한 씨앗 수 ÷ 전체 씨앗 수 × 100</div>
-    <div><b>평균 뿌리 길이(mm)</b> = 뿌리 길이의 합 ÷ 측정한 개체 수<div class="muted small">씨앗(종피)이 붙은 곳부터 뿌리 끝까지 재요.</div></div>
+    <div><b>평균 뿌리 길이(mm)</b> = 뿌리 길이의 합 ÷ 측정한 개체 수<div class="muted small">뿌리와 줄기가 만나는 곳부터 뿌리 끝까지 재요. 줄기가 나오기 전에는 씨앗이 붙은 곳부터 재요.</div></div>
     <div><b>평균 줄기 길이(mm)</b> = 줄기 길이의 합 ÷ 측정한 개체 수<div class="muted small">뿌리와 줄기가 만나는 곳부터 떡잎이 붙은 곳까지(배축) 재요. 뿌리와 줄기의 경계는 굵기나 색이 달라지는 곳이에요.</div></div></div>
     <div class="tip">쟁반마다 씨앗 20개에 A-1부터 A-20까지 번호를 붙이고, 매일 같은 씨앗을 같은 번호로 재요. 관찰 일지에 씨앗별로 발아와 길이를 적으면 발아율과 평균 길이가 자동으로 계산돼요. 아직 싹이 나지 않은 씨앗은 비워 둬요.</div></div>`;
 };

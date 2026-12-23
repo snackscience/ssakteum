@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>교사 · 싹틔움 무씨 발아 관찰하기</title>
-<link rel="stylesheet" href="app.css?v=22">
+<link rel="stylesheet" href="app.css?v=23">
 <style>
   .slips{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
   .slip{border:1.5px dashed #a3abc0;border-radius:12px;padding:14px;display:grid;grid-template-columns:1fr 110px;gap:10px;background:#fff;break-inside:avoid}
@@ -34,9 +34,9 @@
   <div id="view"></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-<script src="config.js?v=22"></script>
-<script src="common.js?v=22"></script>
-<script src="sample.js?v=22"></script>
+<script src="config.js?v=23"></script>
+<script src="common.js?v=23"></script>
+<script src="sample.js?v=23"></script>
 <script>
 const BASE = location.origin + location.pathname.replace(/[^/]*$/, '');
 let OV, REPS = null;
@@ -162,8 +162,8 @@ async function sheetView() {
     <tr><th>대화 링크</th><td>${/^https?:\/\/\S+$/.test(o.an.aiLink || '') ? `<a href="${esc(o.an.aiLink)}" target="_blank" rel="noopener noreferrer">${esc(o.an.aiLink)}</a>` : val(o.an.aiLink)}</td></tr></table></div>
   <div class="card"><h3 style="margin-top:0">화분 옮기기 · 성장 기록</h3><p>옮긴 날 ${val(o.grow.moved)} · ${val(o.grow.what)}</p><p class="small">${para(o.grow.note)}</p>
     ${growBlock(o, T, ph)}</div>
-  <div class="card"><h3 style="margin-top:0">활동 사진 · 생각하고 느낀 점</h3>${Object.keys(RNAME).map(r => { const P = ph.filter(p => p.cond_id === 'R' + r.slice(0, 11)), F = o.rf[r] || {}; if (!P.length && !Object.keys(F).length) return '';
-      return `<h4 style="margin:14px 0 6px">${RNAME[r]}</h4>${P.length ? `<div class="gallery">${P.map(p => `<div class="ph" data-src="${esc(p.url)}" data-cap="${esc(fmtDate(p.date) + ' · ' + RNAME[r])}"><img src="${esc(p.url)}" loading="lazy" alt=""><div class="cap">${esc(fmtDate(p.date))}</div></div>`).join('')}</div>` : ''}
+  <div class="card"><h3 style="margin-top:0">활동 사진 · 생각하고 느낀 점</h3>${Object.keys(RNAME).map(r => { const P = ph.filter(p => new RegExp('^R' + r + '\\d*$').test(p.cond_id || '')), F = o.rf[r] || {}; if (!P.length && !Object.keys(F).length) return '';
+      return `<h4 style="margin:14px 0 6px">${RNAME[r]}</h4>${P.length ? `<div class="gallery">${P.map(p => `<div class="ph" data-src="${esc(p.url)}" data-cap="${esc(fmtDate(p.date) + ' · ' + RNAME[r])}"><img src="${esc(p.url)}" loading="lazy" alt=""><div class="cap">${esc(fmtDate(p.date))} ${esc(((p.cond_name || '').split('·')[2]) || '')}</div></div>`).join('')}</div>` : ''}
         ${Object.keys(F).length ? `<table class="kvt">${Object.keys(F).sort().map(i => `<tr><th>${esc(((T.members || [])[i] || {}).name || '모둠원 ' + (+i + 1))}</th><td>${para(F[i])}</td></tr>`).join('')}</table>` : ''}`; }).join('') || '<p class="muted">아직 없어요.</p>'}</div>
   <div class="card"><h3 style="margin-top:0">사진 <span class="muted small">${ph.length}장</span></h3><div class="gallery">${ph.map(p => `<div class="ph" data-src="${esc(p.url)}" data-cap="${esc(fmtDate(p.date) + ' · ' + (p.cond_name || ''))}"><img src="${esc(p.url)}" loading="lazy" alt=""><div class="cap">${esc(fmtDate(p.date))} ${esc(p.cond_name || '')}</div></div>`).join('') || '<p class="muted">사진이 없어요.</p>'}</div></div>`;
   $('#gSel').onchange = e => location.hash = 'sheet?g=' + e.target.value;
@@ -326,7 +326,7 @@ async function photosView() {
   const days = [...new Set(ph.map(p => p.day).filter(v => v != null))].sort((a, b) => a - b), trays = [...new Set(ph.map(p => p.tray).filter(Boolean))].sort();
   const list = ph.filter(p => (!PF.g || String(p.group_id) === PF.g) && (!PF.day || String(p.day) === PF.day) && (!PF.tray || p.tray === PF.tray))
     .sort((a, b) => (a.day ?? 999) - (b.day ?? 999) || String(a.nickname).localeCompare(b.nickname) || a.tray.localeCompare(b.tray));
-  const tn = t => t === 'P' ? '화분' : /^P\d+$/.test(t) ? '화분' + t.slice(1) : /^R/.test(t) ? '활동·' + (Object.entries(RNAME).find(([k]) => 'R' + k.slice(0, 11) === t) || [, '사진'])[1] : '쟁반' + t, cap = p => /^[PR]/.test(p.tray) ? `${p.nickname} · ${fmtDate(p.date)} · ${p.cond_name || tn(p.tray)}` : `${p.nickname} · ${p.day != null ? p.day + '일차' : fmtDate(p.date)} · ${tn(p.tray)}${P[p.group_id] ? ' (' + ((P[p.group_id].trays.find(t => t.id === p.tray) || {}).cond || '') + ')' : ''}`;
+  const tn = t => t === 'P' ? '화분' : /^P\d+$/.test(t) ? '화분' + t.slice(1) : /^R/.test(t) ? '활동·' + (Object.entries(RNAME).find(([k]) => new RegExp('^R' + k + '\\d*$').test(t)) || [, '사진'])[1] + (/\d$/.test(t) ? ' ' + (+t.slice(-1) + 1) + '번' : '') : '쟁반' + t, cap = p => /^[PR]/.test(p.tray) ? `${p.nickname} · ${fmtDate(p.date)} · ${p.cond_name || tn(p.tray)}` : `${p.nickname} · ${p.day != null ? p.day + '일차' : fmtDate(p.date)} · ${tn(p.tray)}${P[p.group_id] ? ' (' + ((P[p.group_id].trays.find(t => t.id === p.tray) || {}).cond || '') + ')' : ''}`;
   const groupBy = PF.g ? (p => p.day != null ? p.day + '일차' : fmtDate(p.date)) : (p => p.nickname);
   const sec = {}; list.forEach(p => (sec[groupBy(p)] ||= []).push(p));
   const sel = (id, label, opts, v) => `<label class="f" style="margin:0">${label}</label><select class="in" id="${id}" style="max-width:200px"><option value="">전체</option>${opts.map(([k, t]) => `<option value="${esc(k)}" ${String(k) === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
