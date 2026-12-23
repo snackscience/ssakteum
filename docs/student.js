@@ -410,10 +410,11 @@ VIEWS.journal = function () {
 
   <div class="sec"><h3>씨앗별 측정</h3>
     <div class="muted small">쟁반에 씨앗을 4줄 × 5칸으로 놓고, 왼쪽 위부터 <b>A-1, A-2 …</b> 순서로 번호를 정해요. 아래 칸도 쟁반과 같은 순서예요.</div>
-    <div class="seedtabs">${trays().map((t, i) => `<button class="seedtab ${t.id === STRAY ? 'on' : ''}" data-st="${t.id}"><i class="dot" style="background:${tcol(i)}"></i><b>쟁반${t.id}</b><span data-sum="chip" data-id="${t.id}"></span></button>`).join('')}</div>
-    <div class="row" style="margin:10px 0"><span class="muted small">${esc(trayCond(trays().find(t => t.id === STRAY) || {}))}</span><span style="flex:1"></span>
-      ${prevDay ? `<button class="btn sm" id="copyPrev">전날 발아 표시 가져오기</button>` : ''}</div>
-    <div class="seedgrid" id="seedGrid">${seedCells(J, STRAY)}</div>
+    <div class="row" style="margin-top:12px"><div class="ctog" id="smode"><button data-m="one" class="${SMODE === 'one' ? 'on' : ''}">한 쟁반씩</button><button data-m="cmp" class="${SMODE === 'cmp' ? 'on' : ''}">쟁반 나란히 비교</button></div></div>
+    <div class="seedtabs">${trays().map((t, i) => `<button class="seedtab ${(SMODE === 'one' ? t.id === STRAY : CMP.has(t.id)) ? 'on' : ''}" data-st="${t.id}"><i class="dot" style="background:${tcol(i)}"></i><b>쟁반${t.id}</b><span data-sum="chip" data-id="${t.id}"></span></button>`).join('')}</div>
+    <div class="row" style="margin:10px 0"><span class="muted small">${SMODE === 'one' ? esc(trayCond(trays().find(t => t.id === STRAY) || {})) : '비교할 쟁반을 위에서 눌러 켜고 끌 수 있어요.'}</span><span style="flex:1"></span>
+      ${prevDay && SMODE === 'one' ? `<button class="btn sm" id="copyPrev">전날 발아 표시 가져오기</button>` : ''}</div>
+    <div class="${SMODE === 'one' ? 'seedgrid' : ''}" id="seedGrid">${SMODE === 'one' ? seedCells(J, STRAY) : seedCompare(J)}</div>
     <div class="tip">발아 기준: 어린뿌리가 <b>2mm 이상</b> 나온 씨앗에 ‘발아’를 표시해요. 한 번 발아한 씨앗은 다음 날에도 발아로 남아요. <b>뿌리</b>는 씨앗이 붙은 곳부터 뿌리 끝까지, <b>줄기</b>는 뿌리와 줄기가 만나는 곳부터 떡잎이 붙은 곳까지 mm로 재요. 아직 없으면 비워 둬요. 평균은 발아한 씨앗만으로 자동 계산돼요.</div>
     <div id="jWarn"></div></div>
 
@@ -449,16 +450,22 @@ VIEWS.journal = function () {
   const paint = () => trays().forEach(t => { const v = J.trays[t.id], n = seedN(t);
     $$(`[data-id="${t.id}"]`).forEach(el => { const k = el.dataset.sum; el.textContent = k === 'germ' ? `${v.germ}` : k === 'rate' ? fx(rateOf(v), 1) : k === 'root' ? (v.root == null ? '–' : fx(v.root, 1)) : k === 'shoot' ? (v.shoot == null ? '–' : fx(v.shoot, 1)) : `${v.germ}/${n} · 뿌리 ${v.root == null ? '–' : fx(v.root, 1)} · 줄기 ${v.shoot == null ? '–' : fx(v.shoot, 1)}`; }); });
   paint(); warn();
+  const mark = (cb, on) => { const c = cb.closest('.sd'); if (c) return c.classList.toggle('on', on); const tr = cb.closest('tr'), t = cb.dataset.tray;
+    $$(`[data-tray="${t}"]`, tr).forEach(x => x.closest('td').classList.toggle('on', on)); };
   const bindSeeds = () => {
-    $$('#seedGrid [data-sg]').forEach(cb => cb.onchange = () => { const t = STRAY, v = J.trays[t], i = +cb.dataset.sg; v.g[i] = cb.checked ? 1 : 0; cb.closest('.sd').classList.toggle('on', cb.checked); recalcTray(v, trays().find(x => x.id === t)); paint(); save(); });
+    $$('#seedGrid [data-sg]').forEach(cb => cb.onchange = () => { const t = cb.dataset.tray, v = J.trays[t], i = +cb.dataset.sg; v.g[i] = cb.checked ? 1 : 0; mark(cb, cb.checked); recalcTray(v, trays().find(x => x.id === t)); paint(); save(); });
     $$('#seedGrid [data-sl]').forEach(el => el.addEventListener('input', () => {
-      const t = STRAY, v = J.trays[t], i = +el.dataset.i, arr = el.dataset.sl, n = seedN(trays().find(x => x.id === t));
+      const t = el.dataset.tray, v = J.trays[t], i = +el.dataset.i, arr = el.dataset.sl, n = seedN(trays().find(x => x.id === t));
       v[arr] = seedArr(v[arr], n); v[arr][i] = el.value === '' ? null : Number(el.value);
-      if (el.value !== '' && !v.g[i]) { v.g[i] = 1; const c = el.closest('.sd'); c.classList.add('on'); $('[data-sg]', c).checked = true; }
+      if (el.value !== '' && !v.g[i]) { v.g[i] = 1; const cb = $(`#seedGrid [data-tray="${t}"][data-sg="${i}"]`); if (cb) { cb.checked = true; mark(cb, true); } }
       recalcTray(v, trays().find(x => x.id === t)); paint(); warn(); save(); }));
   };
   bindSeeds();
-  $$('[data-st]').forEach(b => b.onclick = () => { STRAY = b.dataset.st; $$('.seedtab').forEach(x => x.classList.toggle('on', x === b)); $('#seedGrid').innerHTML = seedCells(J, STRAY); bindSeeds(); });
+  $$('[data-st]').forEach(b => b.onclick = () => {
+    if (SMODE === 'one') { STRAY = b.dataset.st; $$('.seedtab').forEach(x => x.classList.toggle('on', x === b)); $('#seedGrid').innerHTML = seedCells(J, STRAY); }
+    else { const id = b.dataset.st; CMP.has(id) ? CMP.delete(id) : CMP.add(id); b.classList.toggle('on', CMP.has(id)); $('#seedGrid').innerHTML = seedCompare(J); }
+    bindSeeds(); paint(); });
+  $$('#smode button').forEach(b => b.onclick = () => { SMODE = b.dataset.m; const y = scrollY; route(); scrollTo(0, y); });
   const cp = $('#copyPrev'); if (cp) cp.onclick = () => { const t = trays().find(x => x.id === STRAY), pv = (DAYS[prevDay].trays || {})[t.id]; if (!pv) return toast('전날 기록이 없어요.');
     const v = J.trays[t.id], pg = pv.g || seedArr([], seedN(t)).map((_, i) => i < (pv.germ || 0) ? 1 : 0); v.g = seedArr(v.g, seedN(t)).map((x, i) => (x || pg[i]) ? 1 : 0);
     recalcTray(v, t); $('#seedGrid').innerHTML = seedCells(J, STRAY); bindSeeds(); paint(); save(); toast('전날 발아한 씨앗을 표시했어요.'); };
@@ -475,7 +482,7 @@ VIEWS.journal = function () {
     catch (e) { toast(e.message); }
   });
 };
-let STRAY = 'A';
+let STRAY = 'A', SMODE = 'one', CMP = new Set(['A', 'B', 'C', 'D', 'E', 'F']);
 const seedN = t => Math.max(1, Math.min(40, +(t && t.seeds) || 20));
 const seedArr = (a, n) => Array.from({ length: n }, (_, i) => (a || [])[i] ?? null);
 function recalcTray(v, t) {
@@ -487,8 +494,22 @@ function recalcTray(v, t) {
 function seedCells(J, id) {
   const t = trays().find(x => x.id === id); if (!t) return '';
   const v = J.trays[id] || {}, n = seedN(t), g = seedArr(v.g, n), r = seedArr(v.roots, n), sh = seedArr(v.shoots, n);
-  return Array.from({ length: n }, (_, i) => `<div class="sd ${g[i] ? 'on' : ''}"><div class="sd-h"><b>${id}-${i + 1}</b><label><input type="checkbox" data-sg="${i}" ${g[i] ? 'checked' : ''}> 발아</label></div>
-    <div class="sd-in"><label>뿌리<input class="in" type="number" inputmode="decimal" step="0.1" min="0" data-sl="roots" data-i="${i}" value="${r[i] ?? ''}"></label><label>줄기<input class="in" type="number" inputmode="decimal" step="0.1" min="0" data-sl="shoots" data-i="${i}" value="${sh[i] ?? ''}"></label></div></div>`).join('');
+  return Array.from({ length: n }, (_, i) => `<div class="sd ${g[i] ? 'on' : ''}"><div class="sd-h"><b>${id}-${i + 1}</b><label><input type="checkbox" data-tray="${id}" data-sg="${i}" ${g[i] ? 'checked' : ''}> 발아</label></div>
+    <div class="sd-in"><label>뿌리<input class="in" type="number" inputmode="decimal" step="0.1" min="0" data-tray="${id}" data-sl="roots" data-i="${i}" value="${r[i] ?? ''}"></label><label>줄기<input class="in" type="number" inputmode="decimal" step="0.1" min="0" data-tray="${id}" data-sl="shoots" data-i="${i}" value="${sh[i] ?? ''}"></label></div></div>`).join('');
+}
+// 쟁반 나란히 비교 (번호별 표)
+function seedCompare(J) {
+  const T = trays().filter(t => CMP.has(t.id)); if (!T.length) return '<p class="muted">비교할 쟁반을 골라 주세요.</p>';
+  const n = Math.max(...T.map(seedN)), V2 = id => J.trays[id] || {};
+  const cell = (t, i) => { const v = V2(t.id); if (i >= seedN(t)) return `<td colspan="3" class="muted">–</td>`; const g = (v.g || [])[i], r = (v.roots || [])[i], sh = (v.shoots || [])[i];
+    return `<td class="cg ${g ? 'on' : ''}"><input type="checkbox" data-tray="${t.id}" data-sg="${i}" ${g ? 'checked' : ''} aria-label="${t.id}-${i + 1} 발아"></td>
+      <td class="${g ? 'on' : ''}"><input class="in" type="number" inputmode="decimal" step="0.1" min="0" data-tray="${t.id}" data-sl="roots" data-i="${i}" value="${r ?? ''}"></td>
+      <td class="${g ? 'on' : ''} sep"><input class="in" type="number" inputmode="decimal" step="0.1" min="0" data-tray="${t.id}" data-sl="shoots" data-i="${i}" value="${sh ?? ''}"></td>`; };
+  return `<div class="tbl-wrap"><table class="tbl cmpt"><tr><th rowspan="2">번호</th>${T.map(t => `<th colspan="3" class="sep"><i class="dot" style="background:${tcol(trays().indexOf(t))}"></i>쟁반${t.id} <small class="muted">${esc(t.cond || '')}</small></th>`).join('')}</tr>
+    <tr>${T.map(() => '<th>발아</th><th>뿌리</th><th class="sep">줄기</th>').join('')}</tr>
+    ${Array.from({ length: n }, (_, i) => `<tr><th>${i + 1}</th>${T.map(t => cell(t, i)).join('')}</tr>`).join('')}
+    <tr class="auto"><th>합계·평균</th>${T.map(t => `<td><b data-sum="germ" data-id="${t.id}"></b>/${seedN(t)}</td><td><b data-sum="root" data-id="${t.id}"></b></td><td class="sep"><b data-sum="shoot" data-id="${t.id}"></b></td>`).join('')}</tr>
+  </table></div><div class="muted small" style="margin-top:6px">같은 번호끼리 한 줄에 놓여요. 칸에 바로 적어도 저장돼요. 단위는 mm예요.</div>`;
 }
 function rootAvgTxt(rs, root) { const ok = (rs || []).filter(v => v != null && v !== '' && isFinite(v)); return ok.length ? `평균 ${fx(ST.mean(ok.map(Number)), 1)}mm (${ok.length}개)` : (root != null ? `평균 ${fx(root, 1)}mm` : '평균 –'); }
 function shiftDate(d, n) { const t = new Date(d + 'T12:00:00'); t.setDate(t.getDate() + n); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; }
