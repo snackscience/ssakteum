@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>교사 · 싹틔움 무씨 발아 관찰하기</title>
-<link rel="stylesheet" href="app.css?v=13">
+<link rel="stylesheet" href="app.css?v=14">
 <style>
   .slips{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
   .slip{border:1.5px dashed #a3abc0;border-radius:12px;padding:14px;display:grid;grid-template-columns:1fr 110px;gap:10px;background:#fff;break-inside:avoid}
@@ -19,6 +19,7 @@
   <a class="brand" href="#status"><span class="logo">싹</span>싹틔움 · 무씨 발아 관찰하기</a>
   <span class="pill">교사</span>
   <span class="sp"></span>
+  <label class="sample-tg noprint" title="예시 모둠 7개로 교사 화면을 미리 봐요"><input type="checkbox" id="tSample"> 교사 화면 샘플</label>
   <a class="btn sm" href="student.html?sample=1" target="_blank" rel="noopener">학생 화면 샘플 보기</a>
   <button class="btn sm" id="logout">로그아웃</button>
 </header>
@@ -33,14 +34,36 @@
   <div id="view"></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-<script src="config.js?v=13"></script>
-<script src="common.js?v=13"></script>
+<script src="config.js?v=14"></script>
+<script src="common.js?v=14"></script>
+<script src="sample.js?v=14"></script>
 <script>
 const BASE = location.origin + location.pathname.replace(/[^/]*$/, '');
 let OV, REPS = null;
 $('#logout').onclick = async () => { await api('/api/logout', { method: 'POST' }); location.href = './'; };
 $$('#mainTabs .tab').forEach(b => b.onclick = () => location.hash = b.dataset.v);
-async function boot() { const me = await api('/api/me'); if (me.role !== 'teacher') return location.href = './'; await reload(); window.onhashchange = route; route(); }
+let TSAMPLE = new URLSearchParams(location.search).get('sample') === '1', TS = null;
+const realApi = api;
+api = async function (path, opt = {}) {
+  if (!TSAMPLE) return realApi(path, opt);
+  TS ||= buildTeacherSample(); const m = (opt.method || 'GET').toUpperCase(), q = new URLSearchParams(path.split('?')[1] || '');
+  if (m !== 'GET') { toast('샘플에서는 바뀌지 않아요.'); throw new Error('샘플에서는 바뀌지 않아요.'); }
+  if (path.startsWith('/api/me')) return { role: 'teacher' };
+  if (path.startsWith('/api/t/overview')) return TS.overview;
+  if (path.startsWith('/api/t/reports')) return TS.reports;
+  if (path.startsWith('/api/t/photos')) { const g = q.get('groups'); return TS.photos.filter(p => !g || String(p.group_id) === g); }
+  if (path.startsWith('/api/t/account')) return { id: 'sample' };
+  return {};
+};
+async function boot() {
+  const tg = $('#tSample'); tg.checked = TSAMPLE;
+  tg.onchange = () => { const u = new URL(location.href); if (tg.checked) u.searchParams.set('sample', '1'); else u.searchParams.delete('sample'); location.href = u.toString(); };
+  if (TSAMPLE) { $('main.wrap').insertAdjacentHTML('afterbegin', '<div class="tsample noprint"><b>교사 화면 샘플</b> · 예시 모둠 7개(물의 양 2모둠, 빛의 유무 2모둠, pH, 염분, 온도)의 데이터예요. 실제 학급 데이터가 아니고, 바꾼 내용은 저장되지 않아요. 위쪽 ‘교사 화면 샘플’ 체크를 풀면 실제 화면으로 돌아가요.</div>'); }
+  let me; try { me = await api('/api/me'); } catch (e) { if (!TSAMPLE) return location.href = './'; }
+  if (!TSAMPLE && (!me || me.role !== 'teacher')) return location.href = './';
+  if (TSAMPLE && !localStorage.getItem('ssak_token')) { $('#logout').textContent = '로그인 화면으로'; $('#logout').onclick = () => location.href = './'; }
+  await reload(); window.onhashchange = route; route();
+}
 async function reload() { OV = await api('/api/t/overview'); REPS = null; }
 async function reps(force) { if (!REPS || force) REPS = await api('/api/t/reports'); return REPS; }
 let RID = 0;
@@ -111,6 +134,7 @@ async function sheetView() {
   $('#view').innerHTML = `
   <div class="card noprint"><div class="row"><label class="f" style="margin:0">모둠</label><select class="in" id="gSel" style="max-width:320px">${rs.map(x => `<option value="${x.id}" ${x.id === g.id ? 'selected' : ''}>${esc(x.className)} · ${esc(x.nickname)}</option>`).join('')}</select>
     <span style="flex:1"></span><button class="btn sm" id="prt">인쇄 · PDF</button></div></div>
+  <div class="print-head"><b>무씨 발아 관찰 탐구 보고서</b><div>${esc(g.className)} · ${esc(g.nickname)}${T.no ? ` (${esc(T.no)}모둠)` : ''} · 모둠원 ${(T.members || []).map(m => esc(m.name || '')).filter(Boolean).join(', ') || '–'} · ${G.exp ? `실험${G.exp} ${esc(EXPN[G.exp])}` : ''}</div></div>
   <div class="card"><h2>${esc(g.nickname)} <span class="muted small">${esc(g.className)}${T.no ? ` · ${esc(T.no)}모둠` : ''}</span></h2>
     <div class="steps-mini" style="margin:6px 0 14px">${o.steps.map(([n, ok]) => `<span class="tag ${ok ? 'ok' : 'wait'}">${n}</span>`).join(' ')}</div>
     <h3>팀 구성 및 역할</h3><div class="tbl-wrap"><table class="tbl"><tr><th>학번</th><th>이름</th><th class="l">역할</th></tr>${(T.members || []).map(m => `<tr><td>${val(m.sid)}</td><td>${val(m.name)}</td><td class="l">${val(m.role)}</td></tr>`).join('')}</table></div></div>
@@ -138,7 +162,7 @@ async function sheetView() {
     ${(o.grow.logs || []).length ? `<div class="tbl-wrap"><table class="tbl"><tr><th>날짜</th><th>키(mm)</th><th>잎 수</th><th class="l">관찰</th></tr>${o.grow.logs.map(l => `<tr><td>${val(l.date)}</td><td>${val(l.h)}</td><td>${val(l.leaf)}</td><td class="l">${val(l.memo)}</td></tr>`).join('')}</table></div>` : ''}</div>
   <div class="card"><h3 style="margin-top:0">사진 <span class="muted small">${ph.length}장</span></h3><div class="gallery">${ph.map(p => `<div class="ph" data-src="${esc(p.url)}" data-cap="${esc(fmtDate(p.date) + ' · ' + (p.cond_name || ''))}"><img src="${esc(p.url)}" loading="lazy" alt=""><div class="cap">${esc(fmtDate(p.date))} ${esc(p.cond_name || '')}</div></div>`).join('') || '<p class="muted">사진이 없어요.</p>'}</div></div>`;
   $('#gSel').onchange = e => location.hash = 'sheet?g=' + e.target.value;
-  $('#prt').onclick = () => print();
+  $('#prt').onclick = () => { $$('#view details').forEach(d => d.open = true); print(); };
   $$('.ph').forEach(p => p.onclick = () => lightbox(p.dataset.src, p.dataset.cap));
 }
 

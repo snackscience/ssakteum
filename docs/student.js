@@ -558,26 +558,31 @@ function statsPrompt(A) {
 /* =====================================================================
    화분 옮기기 · 성장 기록
    ===================================================================== */
+function movedDay(d) { const m = D.grow.moved; if (!m || !d) return null; return Math.round((new Date(d + 'T00:00:00') - new Date(m + 'T00:00:00')) / 864e5); }
+const movedTxt = d => { const n = movedDay(d); return n == null ? '' : n === 0 ? '옮긴 날' : n > 0 ? `옮긴 지 ${n}일째` : `옮기기 ${-n}일 전`; };
 VIEWS.grow = function () {
   const Gr = D.grow, L = Gr.logs;
-  const pots = PHOTOS.filter(p => p.cond_id === 'P');
+  const pots = PHOTOS.filter(p => p.cond_id === 'P'), byD = {}; pots.forEach(p => (byD[p.date] ||= []).push(p));
   V().innerHTML = `${head('3·4', '화분 옮기기 · 성장 기록', '발아 관찰이 끝나면 무씨를 화분으로 옮기고, 집에서 자라는 모습을 기록해요.')}
   <div class="sec"><h3>화분으로 옮기기</h3><div class="grid2"><div><label class="f">옮긴 날</label>${ip('grow.moved', '', 'date')}</div><div><label class="f">옮긴 쟁반·개수</label>${ip('grow.what', '예: 쟁반A에서 튼튼한 3개')}</div></div>
     <label class="f">옮길 때 관찰한 점</label>${tx('grow.note', '예: 뿌리가 길어서 흙을 깊게 팠다. 떡잎이 초록색이었다.', 2)}</div>
   <div class="sec"><h3>집에서 성장 기록</h3>
-    ${L.length ? `<div class="tbl-wrap"><table class="tbl form"><tr><th style="width:150px">날짜</th><th style="width:110px">키(mm)</th><th style="width:90px">잎 수</th><th>관찰 내용</th><th style="width:50px"></th></tr>
-      ${L.map((g, i) => `<tr><td>${ip(`grow.logs.${i}.date`, '', 'date')}</td><td>${ip(`grow.logs.${i}.h`, '', 'number')}</td><td>${ip(`grow.logs.${i}.leaf`, '', 'number')}</td><td>${ip(`grow.logs.${i}.memo`, '예: 본잎이 나왔다')}</td><td><button class="btn sm" data-dl="${i}" aria-label="지우기">×</button></td></tr>`).join('')}</table></div>` : '<p class="muted">아직 기록이 없어요.</p>'}
+    ${L.length ? `<div class="tbl-wrap"><table class="tbl form"><tr><th style="width:150px">날짜</th><th style="width:100px">옮긴 뒤</th><th style="width:100px">키(mm)</th><th style="width:80px">잎 수</th><th>관찰 내용</th><th style="width:110px">그날 사진</th><th style="width:44px"></th></tr>
+      ${L.map((g, i) => `<tr><td>${ip(`grow.logs.${i}.date`, '', 'date')}</td><td class="small">${movedTxt(g.date) || '–'}</td><td>${ip(`grow.logs.${i}.h`, '', 'number')}</td><td>${ip(`grow.logs.${i}.leaf`, '', 'number')}</td><td>${ip(`grow.logs.${i}.memo`, '예: 본잎이 나왔다')}</td>
+        <td><div class="logph">${(byD[g.date] || []).slice(0, 2).map(p => `<img src="${esc(p.url)}" data-src="${esc(p.url)}" alt="">`).join('') || '<span class="muted small">–</span>'}</div></td><td><button class="btn sm" data-dl="${i}" aria-label="지우기">×</button></td></tr>`).join('')}</table></div>` : '<p class="muted">아직 기록이 없어요.</p>'}
     <button class="btn" id="addG" style="margin-top:10px">+ 오늘 기록 추가</button>
-    ${L.filter(g => g.h != null).length >= 2 ? `<div style="margin-top:14px">${lineChart({ xs: L.filter(g => g.h != null).map(g => g.date ? g.date.slice(5) : ''), series: [{ name: '키', color: TCOL[0], ys: L.filter(g => g.h != null).map(g => g.h) }], yLabel: 'mm' })}</div>` : ''}</div>
-  <div class="sec"><h3>성장 사진</h3><div class="phs">${pots.map(p => `<div class="ph"><img src="${esc(p.url)}" alt="" data-src="${esc(p.url)}"><span>${esc(p.date.slice(5))}</span><button class="phdel" data-del="${p.id}" aria-label="삭제">×</button></div>`).join('')}</div>
-    <label class="btn upl" style="margin-top:10px">사진 올리기<input type="file" accept="image/*" id="potUp" hidden></label></div>`;
+    ${L.filter(g => g.h != null).length >= 2 ? `<div class="chart-big" style="margin-top:14px">${lineChart({ xs: L.filter(g => g.h != null).map(g => (movedDay(g.date) != null ? movedDay(g.date) + '일째' : (g.date || '').slice(5))), series: [{ name: '키', color: TCOL[0], ys: L.filter(g => g.h != null).map(g => g.h / 10) }], yLabel: 'cm', fine: 0.1, height: 340 })}<div class="muted small">키는 cm로 바꿔 그렸어요. 가는 눈금 한 칸이 0.1cm예요.</div></div>` : ''}</div>
+  <div class="sec"><h3>성장 사진</h3>
+    <div class="row"><label class="f" style="margin:0">찍은 날</label><input class="in" type="date" id="potDate" value="${todayKST()}" style="max-width:180px"><label class="btn pri upl">사진 올리기<input type="file" accept="image/*" id="potUp" hidden></label></div>
+    <div class="muted small" style="margin-top:6px">며칠 뒤에 올리더라도 <b>사진을 찍은 날</b>을 골라 주세요. 날짜별로 정리돼요.</div>
+    <div class="potgrid">${Object.keys(byD).sort().map(d => `<div class="potday"><h4>${fmtDate(d)}<small>${movedTxt(d)}</small></h4><div class="phs">${byD[d].map(p => `<div class="ph"><img src="${esc(p.url)}" alt="" data-src="${esc(p.url)}"><button class="phdel" data-del="${p.id}" aria-label="삭제">×</button></div>`).join('')}</div></div>`).join('') || '<p class="muted">아직 사진이 없어요.</p>'}</div></div>`;
   bind();
   $('#addG').onclick = () => { L.push({ date: todayKST(), h: null, leaf: null, memo: '' }); dirty(); VIEWS.grow(); };
   $$('[data-dl]').forEach(b => b.onclick = () => { L.splice(+b.dataset.dl, 1); dirty(); VIEWS.grow(); });
-  $$('.ph img').forEach(i => i.onclick = () => lightbox(i.dataset.src, ''));
+  $$('.ph img, .logph img').forEach(i => i.onclick = () => lightbox(i.dataset.src, ''));
   $$('[data-del]').forEach(b => b.onclick = async () => { if (!confirm('이 사진을 지울까요?')) return; try { await api('/api/photos/' + b.dataset.del, { method: 'DELETE' }); PHOTOS = PHOTOS.filter(p => String(p.id) !== b.dataset.del); VIEWS.grow(); } catch (e) { toast(e.message); } });
-  $('#potUp').onchange = async e => { const f = e.target.files[0]; if (!f) return; toast('사진을 올리는 중…');
-    try { PHOTOS.unshift(await api('/api/photos', { method: 'POST', body: { data: await toDataURL(await shrinkImage(f)), date: todayKST(), cond_id: 'P', cond_name: '화분', caption: '화분 성장' } })); VIEWS.grow(); } catch (er) { toast(er.message); } };
+  $('#potUp').onchange = async e => { const f = e.target.files[0]; if (!f) return; const d = $('#potDate').value || todayKST(); toast('사진을 올리는 중…');
+    try { PHOTOS.unshift(await api('/api/photos', { method: 'POST', body: { data: await toDataURL(await shrinkImage(f)), date: d, cond_id: 'P', cond_name: '화분', caption: '화분 ' + (movedTxt(d) || d) } })); toast('사진을 올렸어요.'); VIEWS.grow(); } catch (er) { toast(er.message); } };
 };
 
 /* ---------------- 샘플 모드 서버 흉내 ---------------- */
