@@ -362,7 +362,7 @@ function statsHTML(A, { teacher = false } = {}) {
     `<div class="stc-row">${T.map(x => `<span><b>쟁반${x.id}</b> 절반 발아 ${x.t50 ? x.t50 + '일차' : '아직'} <small>· 평균 ${f1(x.mgt)}일</small></span>`).join('')}</div>`, A.speed?.p,
     A.speed ? `<p>로그순위 검정: χ² = ${fx(A.speed.all.x, 2)}, 자유도 ${A.speed.all.df}, ${pTxt(A.speed.all.p)}</p>${pr(A.speed.pairs)}<p class="muted small">씨앗 하나하나가 며칠째에 싹 텄는지를 모아 쟁반끼리 비교해요. 최종 발아율이 같아도 속도 차이를 알 수 있어요.</p>` : '<p class="muted">관찰 기록이 더 필요해요.</p>');
   const lenCard = (no, o, k, dayK, name) => card(no, `${name} 차이`, `쟁반마다 ${name}가 정말 다를까?`,
-    T.every(x => x[k].length >= 2) ? `<div class="stc-row">${T.map(x => `<span><b>쟁반${x.id}</b> 평균 ${f1(ST.mean(x[k]))}mm <small>(${x[k].length}개 · ${x[dayK]}일차)</small></span>`).join('')}</div>` : `<p class="muted small">관찰 일지에서 쟁반마다 씨앗 5개의 ${name}를 따로 적으면 비교할 수 있어요.</p>`, A[o]?.p,
+    T.every(x => x[k].length >= 2) ? `<div class="stc-row">${T.map(x => `<span><b>쟁반${x.id}</b> 평균 ${f1(ST.mean(x[k]))}mm <small>(${x[k].length}개 · ${x[dayK]}일차)</small></span>`).join('')}</div>` : `<p class="muted small">관찰 일지에서 씨앗별 ${name}를 적으면 비교할 수 있어요.</p>`, A[o]?.p,
     A[o] ? `${A[o].all ? `<p>일원분산분석: F(${A[o].all.d1}, ${A[o].all.d2}) = ${fx(A[o].all.F, 2)}, ${pTxt(A[o].all.p)}, η² = ${fx(A[o].all.eta, 2)}</p>` : `<p>t검정(Welch): t = ${fx(A[o].pairs[0].t, 2)}, 자유도 ${fx(A[o].pairs[0].df, 1)}, ${pTxt(A[o].pairs[0].p)}, 효과 크기 d = ${fx(A[o].pairs[0].d, 2)}</p>`}${pr(A[o].pairs)}
       <p class="muted small">효과 크기 d가 0.8보다 크면 차이가 큰 편이에요.</p>` : `<p class="muted">개체별 ${name}가 필요해요.</p>`);
   h += lenCard(3, 'root', 'roots', 'rootDay', '뿌리 길이');

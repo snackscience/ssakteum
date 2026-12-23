@@ -1,3 +1,16 @@
+
+// 씨앗 20개 하나하나의 기록 만들기 (발아 순서, 개체 차이, 자라는 정도)
+function seedDays(germ, root, shoot, n, salt) {
+  let s = 17 + salt * 7919; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const order = Array.from({ length: n }, (_, i) => i).sort(() => rnd() - .5), f = Array.from({ length: n }, () => 0.7 + rnd() * 0.6), fs = Array.from({ length: n }, () => 0.7 + rnd() * 0.6);
+  const gday = Array(n).fill(null); germ.forEach((c, k) => { for (let j = 0; j < Math.min(c, n); j++) if (gday[order[j]] == null) gday[order[j]] = k; });
+  return germ.map((c, k) => {
+    const g = gday.map(d => d != null && d <= k ? 1 : 0);
+    const len = (arr, ff) => gday.map((d, i) => { if (!g[i] || arr[k] == null) return null; const age = k - d, m = Math.min(1, 0.45 + 0.2 * age); return Math.max(0.3, Math.round(arr[k] * ff[i] * m * 10) / 10); });
+    const roots = len(root, f), shoots = len(shoot, fs), av = a => { const v = a.filter(x => x != null); return v.length ? Math.round(v.reduce((x, y) => x + y, 0) / v.length * 10) / 10 : null; };
+    return { g, roots, shoots, germ: g.reduce((a, b) => a + b, 0), seeds: n, root: av(roots), shoot: av(shoots) };
+  });
+}
 // =====================================================================
 // 샘플 모둠 「새싹연구소」 — 실험1 물의 양, 쟁반 A·B·C
 // =====================================================================
@@ -40,13 +53,13 @@ function buildSample() {
     an: JSON.stringify({
       submitted: '2026-12-12T10:20',
       rate: '마지막 날 발아율은 쟁반B(물 15mL)가 95%로 가장 높았고, 쟁반A(5mL) 75%, 쟁반C(40mL) 60% 순이었다. 쟁반B는 2일차부터 다른 쟁반보다 빨리 늘었다.',
-      root: '마지막 날 평균 뿌리 길이는 쟁반B 24.8mm, 쟁반A 13.9mm, 쟁반C 9.5mm였다. 쟁반C는 물에 잠겨 뿌리가 거의 자라지 않았다.',
-      shoot: '마지막 날 평균 줄기 길이는 쟁반B가 가장 길었고 쟁반C가 가장 짧았다. 쟁반C는 떡잎이 작고 노르스름했고 줄기도 가늘었다.',
+      root: '마지막 날 평균 뿌리 길이는 쟁반B 28.2mm, 쟁반A 13.9mm, 쟁반C 9.5mm였다. 쟁반C는 물에 잠겨 뿌리가 거의 자라지 않았다.',
+      shoot: '마지막 날 평균 줄기 길이는 쟁반B 18.0mm, 쟁반A 10.6mm, 쟁반C 4.7mm로 쟁반B가 가장 길었다. 쟁반C는 떡잎이 작고 노르스름했고 줄기도 가늘었다.',
       concl: '가설대로 물이 너무 적거나 너무 많을 때 발아율이 낮았다. 물이 적으면 씨앗이 물을 충분히 흡수하지 못하고, 물에 잠기면 산소가 부족해 호흡을 못 하기 때문이라고 생각한다. 무씨가 잘 발아되려면 탈지면이 촉촉하되 씨앗이 잠기지 않을 만큼의 물이 필요하다.',
       aiUse: '로그순위 검정은 씨앗 하나하나가 싹 튼 날을 모아서 비교하는 방법이라는 설명이 도움이 됐다. 쟁반이 조건마다 하나씩이라 다른 모둠의 같은 실험과 비교해 봐야 한다는 점도 결론의 한계에 넣었다.',
       aiDrop: '씨앗을 100개 이상으로 늘리라는 말은 쟁반 크기와 시간 때문에 할 수 없어서 뺐다. 습도를 재라는 말은 우리 실험의 조작 변인과 관계가 적어서 뺐다.',
       aiLink: 'https://claude.ai/share/sample-ssakteum',
-      stat: '발아율은 쟁반B와 쟁반C 사이에서만 우연으로 보기 어려운 차이가 나왔고, 쟁반A와 쟁반B의 차이는 우연일 수도 있었다. 발아 속도는 쟁반B가 다른 두 쟁반보다 뚜렷하게 빨랐다. 뿌리 길이는 세 쟁반 모두 서로 뚜렷하게 달랐다. 그래서 물이 조금 적을 때는 싹은 트지만 뿌리가 덜 자라고, 물이 너무 많으면 발아와 생장이 모두 나빠진다고 결론을 고쳤다.',
+      stat: '발아율은 쟁반B와 쟁반C 사이에서만 우연으로 보기 어려운 차이가 나왔고, 쟁반A와 쟁반B의 차이는 우연일 수도 있었다. 발아 속도는 쟁반B가 다른 두 쟁반보다 뚜렷하게 빨랐다. 뿌리 길이와 줄기 길이는 세 쟁반 모두 서로 뚜렷하게 달랐다. 그래서 물이 조금 적을 때는 싹은 트지만 뿌리가 덜 자라고, 물이 너무 많으면 발아와 생장이 모두 나빠진다고 결론을 고쳤다.',
     }),
     grow: JSON.stringify({ moved: '2026-12-14', what: '쟁반B에서 튼튼한 3개', note: '뿌리가 길어서 흙을 깊게 팠다. 떡잎이 진한 초록색이었다.',
       logs: [{ date: '2026-12-15', h: 32, leaf: 2, memo: '화분에 옮긴 다음 날, 조금 시들었다' }, { date: '2026-12-17', h: 41, leaf: 2, memo: '다시 꼿꼿하게 섰다' }, { date: '2026-12-20', h: 55, leaf: 3, memo: '본잎이 하나 나왔다' }, { date: '2026-12-23', h: 68, leaf: 4, memo: '본잎이 두 장, 잎이 거칠다' }] }),
@@ -57,11 +70,8 @@ function buildSample() {
   days.forEach((n, k) => {
     const date = add(n - 1), trays = {};
     Object.entries(T).forEach(([id, t]) => {
-      const rt = t.root[k], roots = rt == null ? [null, null, null, null, null] : [0, 1, 2, 3, 4].map(j => Math.max(0.5, Math.round((rt + (((j * 37 + id.charCodeAt(0) * 3) % 9) - 4) * rt * 0.06) * 10) / 10));
-      const avg = rt == null ? null : Math.round(roots.reduce((a, b) => a + b, 0) / 5 * 10) / 10;
-      const sv = t.shoot[k], shoots = sv == null ? [null, null, null, null, null] : [0, 1, 2, 3, 4].map(j => Math.max(0.3, Math.round((sv + (((j * 53 + id.charCodeAt(0) * 7) % 9) - 4) * sv * 0.07) * 10) / 10));
-      const savg = sv == null ? null : Math.round(shoots.reduce((a, b) => a + b, 0) / 5 * 10) / 10;
-      trays[id] = { roots, shoots, shoot: savg, temp: temps[k], water: k === 3 && id !== 'C' ? t.water + 2 : (k === 0 ? t.water : (id === 'C' ? 10 : Math.round(t.water / 2))), seeds: 20, germ: t.germ[k], root: avg,
+      const sd = (t._sd ||= seedDays(t.germ, t.root, t.shoot, 20, id.charCodeAt(0)))[k];
+      trays[id] = { g: sd.g, roots: sd.roots, shoots: sd.shoots, shoot: sd.shoot, temp: temps[k], water: k === 3 && id !== 'C' ? t.water + 2 : (k === 0 ? t.water : (id === 'C' ? 10 : Math.round(t.water / 2))), seeds: 20, germ: sd.germ, root: sd.root,
         seed: obs[id][k], stem: k >= 3 ? (id === 'C' ? '떡잎이 작고 연함' : '떡잎이 벌어짐') : '미발생', etc: id === 'C' && k >= 4 ? '흰 곰팡이 조금' : (k >= 4 ? '떡잎 초록색' : '특이 사항 없음') };
       if ([1, 3, 4, 8].includes(k)) photos.push({ id: pid++, date, cond_id: id, cond_name: '쟁반' + id, url: traySVG(id, t, k), caption: `${n}일차 쟁반${id}` });
     });
@@ -135,9 +145,8 @@ function buildTeacherSample() {
       an: '{}', grow: '{}', ai: '{}' };
     days.forEach((n, k) => {
       const tr = {};
-      trays.forEach((t, i) => { const r = series[i].root[k], roots = r == null ? [null, null, null, null, null] : [0, 1, 2, 3, 4].map(j => Math.max(.5, Math.round((r * (1 + (((j * 37 + i * 11 + gi * 5) % 9) - 4) * .065)) * 10) / 10));
-        const sv = series[i].shoot[k], shoots = sv == null ? [null, null, null, null, null] : [0, 1, 2, 3, 4].map(j => Math.max(.3, Math.round((sv * (1 + (((j * 53 + i * 7 + gi * 3) % 9) - 4) * .07)) * 10) / 10));
-        tr[t.id] = { shoots, shoot: sv == null ? null : Math.round(shoots.reduce((a, b) => a + b, 0) / 5 * 10) / 10, temp: exp === 3 && i === 1 ? 12 : Math.round((19.5 + rnd()) * 10) / 10, seeds: 20, germ: series[i].germ[k], roots, root: r == null ? null : Math.round(roots.reduce((a, b) => a + b, 0) / 5 * 10) / 10 };
+      trays.forEach((t, i) => { const sd = (series[i]._sd ||= seedDays(series[i].germ, series[i].root, series[i].shoot, 20, gi * 10 + i + 3))[k];
+        tr[t.id] = { g: sd.g, roots: sd.roots, shoots: sd.shoots, root: sd.root, shoot: sd.shoot, germ: sd.germ, seeds: 20, temp: exp === 3 && i === 1 ? 12 : Math.round((19.5 + rnd()) * 10) / 10 };
         if ([1, 3, 4, 8].includes(k)) photos.push({ id: pid++, group_id: gi + 1, nickname: nick, date: add(n - 1), cond_id: t.id, cond_name: '쟁반' + t.id, url: traySVG(t.id, series[i], k), caption: '' }); });
       data['d_' + add(n - 1).replace(/-/g, '')] = JSON.stringify({ time: '08:40', observer: names[gi][k % 3], trays: tr, note: '' });
     });

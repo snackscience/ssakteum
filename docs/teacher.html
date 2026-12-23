@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>교사 · 싹틔움 무씨 발아 관찰하기</title>
-<link rel="stylesheet" href="app.css?v=17">
+<link rel="stylesheet" href="app.css?v=18">
 <style>
   .slips{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
   .slip{border:1.5px dashed #a3abc0;border-radius:12px;padding:14px;display:grid;grid-template-columns:1fr 110px;gap:10px;background:#fff;break-inside:avoid}
@@ -34,9 +34,9 @@
   <div id="view"></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-<script src="config.js?v=17"></script>
-<script src="common.js?v=17"></script>
-<script src="sample.js?v=17"></script>
+<script src="config.js?v=18"></script>
+<script src="common.js?v=18"></script>
+<script src="sample.js?v=18"></script>
 <script>
 const BASE = location.origin + location.pathname.replace(/[^/]*$/, '');
 let OV, REPS = null;
@@ -179,7 +179,7 @@ async function allView() {
   // 같은 실험끼리 묶기
   const byExp = {}; gs.forEach(x => (byExp[x.o.design.exp || 0] ||= []).push(x));
   $('#view').innerHTML = `
-  <div class="card"><div class="row"><h2 style="flex:1;margin:0">전체 데이터 모아 보기</h2><button class="btn sm" id="allCsv">전체 원자료 CSV</button><button class="btn sm" id="sumCsv">요약표 CSV</button></div>
+  <div class="card"><div class="row"><h2 style="flex:1;margin:0">전체 데이터 모아 보기</h2><button class="btn sm" id="allCsv">전체 원자료 CSV (씨앗별)</button><button class="btn sm" id="sumCsv">요약표 CSV</button></div>
     <div class="sub">설계를 마친 ${gs.length}개 모둠 · 쟁반 ${gs.reduce((s, x) => s + x.o.trays.length, 0)}개 · 관찰 기록 ${gs.reduce((s, x) => s + x.o.dl.length, 0)}일</div>
     <div class="row" style="margin-top:6px"><div class="ctog" id="am">${Object.entries(met).map(([k, v]) => `<button data-m="${k}" class="${allM === k ? 'on' : ''}">${v[0]}</button>`).join('')}</div><span style="flex:1"></span>
     <div class="ctog" id="ak"><button data-k="bar" class="${allK === 'bar' ? 'on' : ''}">막대</button><button data-k="line" class="${allK === 'line' ? 'on' : ''}">꺾은선</button></div></div>
@@ -202,10 +202,10 @@ async function allView() {
   $$('#am button').forEach(b => b.onclick = () => { allM = b.dataset.m; allView(); });
   $$('#ak button').forEach(b => b.onclick = () => { allK = b.dataset.k; allView(); });
   const dl = (name, rows) => { const blob = new Blob(['\ufeff' + rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n')], { type: 'text/csv' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); };
-  $('#allCsv').onclick = () => { const rows = [['학급', '모둠', '실험', '쟁반', '조건', '일차', '날짜', '온도', '물(mL)', '전체 씨앗', '누적 발아', '발아율(%)', '뿌리1', '뿌리2', '뿌리3', '뿌리4', '뿌리5', '평균 뿌리(mm)', '줄기1', '줄기2', '줄기3', '줄기4', '줄기5', '평균 줄기(mm)']];
-    gs.forEach(x => x.o.dl.forEach(d => x.o.trays.forEach(t => { const v = (x.o.days[d].trays || {})[t.id] || {}, rs = v.roots || [], ss = v.shoots || [];
-      rows.push([x.g.className, x.g.nickname, EXPN[x.o.design.exp] || '', t.id, t.cond || '', x.o.no(d), d, v.temp ?? '', v.water ?? '', v.seeds ?? t.seeds ?? '', v.germ ?? '', x.o.rate(d, t.id) ?? '', ...[0, 1, 2, 3, 4].map(k => rs[k] ?? ''), v.root ?? '', ...[0, 1, 2, 3, 4].map(k => ss[k] ?? ''), v.shoot ?? '']); })));
-    dl('무씨발아_전체원자료.csv', rows); };
+  $('#allCsv').onclick = () => { const rows = [['학급', '모둠', '실험', '쟁반', '조건', '일차', '날짜', '온도', '물(mL)', '씨앗', '발아(1=발아)', '뿌리(mm)', '줄기(mm)', '쟁반 누적 발아', '쟁반 발아율(%)', '쟁반 평균 뿌리(mm)', '쟁반 평균 줄기(mm)']];
+    gs.forEach(x => x.o.dl.forEach(d => x.o.trays.forEach(t => { const v = (x.o.days[d].trays || {})[t.id] || {}, n = v.seeds ?? t.seeds ?? 20;
+      for (let i = 0; i < n; i++) rows.push([x.g.className, x.g.nickname, EXPN[x.o.design.exp] || '', t.id, t.cond || '', x.o.no(d), d, v.temp ?? '', v.water ?? '', `${t.id}-${i + 1}`, v.g ? ((v.g[i]) ? 1 : 0) : '', (v.roots || [])[i] ?? '', (v.shoots || [])[i] ?? '', v.germ ?? '', x.o.rate(d, t.id) ?? '', v.root ?? '', v.shoot ?? '']); })));
+    dl('무씨발아_전체원자료_씨앗별.csv', rows); };
   $('#sumCsv').onclick = () => { const rows = [['학급', '모둠', '실험', '쟁반', '조건', '발아율(%)', '절반 발아일', '평균 발아 일수', '뿌리(mm)', '줄기(mm)', '발아율 p', '발아 속도 p', '뿌리 길이 p', '줄기 길이 p']];
     gs.forEach(x => x.o.A.trays.forEach(t => { const st = x.o.stat(t.id); rows.push([x.g.className, x.g.nickname, EXPN[x.o.design.exp] || '', t.id, t.cond || '', t.rate == null ? '' : t.rate.toFixed(1), t.t50 ?? '', t.mgt == null ? '' : t.mgt.toFixed(2), st.root ?? '', st.shoot ?? '', x.o.A.germ?.p?.toFixed(4) ?? '', x.o.A.speed?.p?.toFixed(4) ?? '', x.o.A.root?.p?.toFixed(4) ?? '', x.o.A.shoot?.p?.toFixed(4) ?? '']); }));
     dl('무씨발아_요약.csv', rows); };
