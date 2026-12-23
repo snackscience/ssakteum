@@ -366,7 +366,7 @@ VIEWS.theory = function () {
   <div class="sec"><table class="kvt">
     <tr><th>무의 생물학적 특징</th><td>무(<i>Raphanus sativus</i> L.)는 십자화과(배추과)에 속하는 식물로, 씨앗을 통해 번식합니다. 비교적 발아가 빠르고 초기 생장 과정에서 나타나는 변화를 쉽게 관찰할 수 있어 식물의 발아 및 생장 조건을 비교하는 탐구에 적합합니다.</td></tr>
     <tr><th>무씨의 구조</th><td><b>종피</b>: 씨앗의 내부를 보호합니다.<br><b>떡잎</b>: 발아와 초기 생장에 필요한 양분을 저장하고 공급합니다.<br><b>배</b>: 새로운 식물체로 자라는 부분으로 어린뿌리, 어린줄기 등을 포함합니다.</td></tr></table>
-    <img class="figure" src="img/seed-diagram.svg?v=2" alt="무씨의 구조(종피, 떡잎, 어린뿌리, 어린줄기)와 싹이 트고 자라는 과정, 뿌리와 줄기 길이 재는 곳">
+    <img class="figure" src="img/seed-diagram.svg?v=3" alt="무씨의 구조(종피, 떡잎, 어린뿌리, 어린줄기)와 싹이 트고 자라는 과정, 뿌리와 줄기 길이 재는 곳">
     <details style="margin-top:10px"><summary class="small" style="cursor:pointer;color:var(--pri);font-weight:700">활동지 원래 그림 보기</summary><img class="figure" src="img/seed.jpg" alt="활동지의 무씨 구조 그림"></details></div>
   <div class="sec"><h3>탐구 데이터 계산 방법</h3><div class="formulas">
     <div><b>발아율(%)</b> = 발아한 씨앗 수 ÷ 전체 씨앗 수 × 100</div>
