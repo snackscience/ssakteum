@@ -155,6 +155,7 @@ function toggleMega(on) { const m = $('#mega'); on = on ?? !m.classList.contains
 function shell(route) {
   $$('.rail .ri[data-r]').forEach(a => a.classList.toggle('on', a.dataset.r === route));
   $('#riHome').classList.toggle('on', route === 'home');
+  $('#riStats').classList.toggle('locked', !['rate', 'root', 'speed', 'concl'].every(k => filled(D.an[k])));
   $('#abLesson').textContent = TITLE[route] || '처음 화면';
   $('#railStep').textContent = `${curStep()} / 3 단계`;
   document.title = (TITLE[route] || '처음 화면') + ' · 싹틔움 무씨 발아';
@@ -459,8 +460,11 @@ VIEWS.table = function () {
 /* =====================================================================
    05 탐구 데이터 분석
    ===================================================================== */
+let AKIND = 'line';
 VIEWS.analysis = function () {
   const st = trays().map(t => ({ t, s: trayStats(t.id) }));
+  const vals = { rate: st.map(x => x.s.rate), root: st.map(x => x.s.root == null ? null : x.s.root / 10), speed: st.map(x => x.s.speed) };
+  const ach = (k, unit, fine) => AKIND === 'line' ? lineChart({ xs: st.map(x => '쟁반' + x.t.id), series: [{ name: { rate: '발아율', root: '평균 뿌리 길이', speed: '생장 속도' }[k], color: TCOL[0], ys: vals[k] }], yLabel: unit, fine, height: 340 }) : (k === 'root' ? rootBar : bar(k, unit));
   const bar = (k, unit) => barChart({ groups: st.map((x, i) => ({ name: '쟁반' + x.t.id, value: x.s[k], color: tcol(i) })), unit, height: 300, yMax: k === 'rate' ? 100 : null });
   const rootBar = groupBarChart({ xs: ['마지막 관찰'], series: st.map((x, i) => ({ name: '쟁반' + x.t.id, color: tcol(i), ys: [x.s.root == null ? null : x.s.root / 10] })), yLabel: 'cm', fine: 0.1, height: 340 });
   const wrote = ['rate', 'root', 'speed', 'concl'].every(k => filled(D.an[k]));
@@ -472,7 +476,8 @@ VIEWS.analysis = function () {
       <td><b>${s.root == null ? '–' : fx(s.root, 1) + ' mm'}</b>${s.r1 ? `<div class="muted small">${s.r1.n}일차</div>` : ''}</td>
       <td><b>${s.speed == null ? '–' : fx(s.speed, 2) + ' mm/일'}</b>${s.speed != null ? `<div class="muted small">(${fx(s.r1.v.root, 1)} − ${fx(s.r0.v.root, 1)}) ÷ ${s.r1.n - s.r0.n}일</div>` : ''}</td></tr>`).join('')}
   </table></div><div class="formulas small"><div>발아율 = 발아한 씨앗 수 ÷ 전체 씨앗 수 × 100</div><div>생장 속도 = (최종 길이 − 초기 길이) ÷ 경과 일수 <span class="muted">(초기 길이는 뿌리를 처음 잰 날)</span></div></div></div>
-  <div class="charts3"><div class="sec"><h3>발아율(%)</h3>${bar('rate', '%')}</div><div class="sec"><h3>평균 뿌리 길이(cm) <small class="muted">가는 눈금 0.1cm</small></h3>${rootBar}</div><div class="sec"><h3>일평균 생장 속도(mm/일)</h3>${bar('speed', '')}</div></div>
+  <div class="sec"><div class="row"><h3 style="margin:0">그래프</h3><span style="flex:1"></span><div class="ctog" id="akind"><button data-k="line" class="${AKIND === 'line' ? 'on' : ''}">꺾은선</button><button data-k="bar" class="${AKIND === 'bar' ? 'on' : ''}">막대</button></div></div></div>
+  <div class="sec"><h3>발아율(%)</h3>${ach('rate', '%', 0)}</div><div class="sec"><h3>평균 뿌리 길이(cm) <small class="muted">가는 눈금 0.1cm</small></h3>${ach('root', 'cm', 0.1)}</div><div class="sec"><h3>일평균 생장 속도(mm/일)</h3>${ach('speed', 'mm/일', 0)}</div>
   <div class="sec"><h3>분석 쓰기</h3>
     <label class="f">발아율</label>${tx('an.rate', '예: 쟁반A(물 10mL)의 발아율이 95%로 가장 높았고, 쟁반C(물 40mL)는 60%로 가장 낮았다.', 3)}
     <label class="f">평균 뿌리 길이</label>${tx('an.root', '예: 마지막 날 평균 뿌리 길이는 쟁반A 28mm, 쟁반B 19mm였다.', 3)}
@@ -480,6 +485,7 @@ VIEWS.analysis = function () {
     <label class="f">결론 (가설과 비교해요)</label>${tx('an.concl', `가설: ${D.design.hypoIf || '(조작 변인)'}이면, ${D.design.hypoThen || '(종속 변인)'} 것이다. → 결과는 가설과 같았나요? 무씨가 잘 발아되려면 어떤 조건이 필요할까요?`, 4)}</div>
   ${wrote ? '<a class="today-card" href="#stats"><div><div class="muted small">분석 쓰기를 마쳤어요</div><b>통계 분석으로 결론 확인하기</b></div><span class="go">→</span></a>' : '<div class="tip">분석 쓰기 네 칸을 모두 채우면 다음 메뉴 <b>통계 분석</b>이 열려요.</div>'}`;
   bind(V(), el => { if (/^an\.(rate|root|speed|concl)$/.test(el.dataset.k || '') && ['rate', 'root', 'speed', 'concl'].every(k => filled(D.an[k])) && !$('#view .today-card')) { clearTimeout(VIEWS._u); VIEWS._u = setTimeout(() => { const y = scrollY; route(); scrollTo(0, y); toast('통계 분석 메뉴가 열렸어요.'); }, 900); } });
+  $$('#akind button').forEach(b => b.onclick = () => { AKIND = b.dataset.k; const y = scrollY; route(); scrollTo(0, y); });
 };
 
 /* =====================================================================
