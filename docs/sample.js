@@ -77,7 +77,11 @@ function buildSample() {
     });
     data['d_' + date.replace(/-/g, '')] = JSON.stringify({ time: '08:40', observer: ['하늘', '바다', '솔'][k % 3], trays, note: notes[k] });
   });
-  JSON.parse(data.grow).logs.forEach(l => photos.push({ id: pid++, date: l.date, cond_id: 'P', cond_name: '화분', url: potSVG(l.h, l.leaf, pid), caption: '화분' }));
+  { const g = JSON.parse(data.grow), names = ['하늘', '바다', '솔'], k = [1, 0.86, 1.12], plants = ['무럭이', '쑥쑥이', ''];
+    names.forEach((nm, i) => { const logs = g.logs.map((l, j) => ({ date: l.date, h: Math.round(l.h * k[i] * (1 + (j % 2 ? .04 : -.03) * i)), leaf: l.leaf - (i === 1 && j > 1 ? 1 : 0), memo: [l.memo, '', '잎 색이 진해졌다', '물을 주었다'][(j + i) % 4] }));
+      data['gm_' + i] = JSON.stringify({ plant: plants[i], logs, by: nm, at: '2026-12-23T20:1' + i });
+      logs.forEach(l => photos.push({ id: pid++, date: l.date, cond_id: 'P' + (i + 1), cond_name: '화분·' + nm, url: potSVG(l.h, l.leaf, pid + i * 7), caption: '화분' })); });
+    g.logs = []; data.grow = JSON.stringify(g); }
   return { me: { role: 'student', group: { id: 0, nickname: '새싹연구소', className: '샘플 · 3학년 2반' } }, report: { data }, photos: photos.reverse() };
 }
 
@@ -153,7 +157,9 @@ function buildTeacherSample() {
     if (prog >= 2) data.an = JSON.stringify({ submitted: '2026-12-12T10:20', rate: '쟁반마다 최종 발아율을 비교했다.', root: '마지막 날 평균 뿌리 길이를 비교했다.', shoot: '마지막 날 평균 줄기 길이를 비교했다.', concl: '가설과 비교해 결론을 썼다.',
       ...(prog >= 3 ? { stat: '통계 결과를 보고 결론을 다시 썼다.', aiUse: 'p값의 뜻과 발아 속도 비교 방법에 대한 설명', aiDrop: '실험 규모를 크게 늘리라는 제안은 할 수 없어서 뺐다.', aiLink: 'https://claude.ai/share/sample-' + (gi + 1), aiUsed: ['mean', 'compare', 'why', 'check', 'next'].slice(0, 2 + gi % 4) } : {}) });
     if (prog >= 3) { const logs = [[14, 32, 2], [16, 41, 2], [19, 55, 3], [22, 68, 4]].map(([d, h, lf]) => ({ date: add(d - 1), h: Math.round(h * (0.85 + rnd() * .3)), leaf: lf, memo: '' }));
-      data.grow = JSON.stringify({ moved: add(13), what: '튼튼한 3개', note: '', logs }); logs.forEach(l => photos.push({ id: pid++, group_id: gi + 1, nickname: nick, date: l.date, cond_id: 'P', cond_name: '화분', url: potSVG(l.h, l.leaf, pid), caption: '' })); }
+      data.grow = JSON.stringify({ moved: add(13), what: '튼튼한 3개를 한 사람에 하나씩', note: '' });
+      names[gi].forEach((nm, mi) => { const ml = logs.map(l => ({ ...l, h: Math.round(l.h * (0.85 + rnd() * .3)) })); data['gm_' + mi] = JSON.stringify({ logs: ml, by: nm, at: '2026-12-23T20:00' });
+        ml.forEach(l => photos.push({ id: pid++, group_id: gi + 1, nickname: nick, date: l.date, cond_id: 'P' + (mi + 1), cond_name: '화분·' + nm, url: potSVG(l.h, l.leaf, pid), caption: '' })); }); }
     const g = { id: gi + 1, nickname: nick, sort: gi, class_id: 1, code: 'SAMPLE', className: '샘플 · 3학년 2반' };
     groups.push({ ...g, photos: photos.filter(p => p.group_id === g.id).length, plan: {}, records: 0 });
     reports.push({ ...g, data, updated_at: '2026-12-12T16:20:00' });

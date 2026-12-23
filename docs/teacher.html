@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>교사 · 싹틔움 무씨 발아 관찰하기</title>
-<link rel="stylesheet" href="app.css?v=20">
+<link rel="stylesheet" href="app.css?v=21">
 <style>
   .slips{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
   .slip{border:1.5px dashed #a3abc0;border-radius:12px;padding:14px;display:grid;grid-template-columns:1fr 110px;gap:10px;background:#fff;break-inside:avoid}
@@ -34,9 +34,9 @@
   <div id="view"></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-<script src="config.js?v=20"></script>
-<script src="common.js?v=20"></script>
-<script src="sample.js?v=20"></script>
+<script src="config.js?v=21"></script>
+<script src="common.js?v=21"></script>
+<script src="sample.js?v=21"></script>
 <script>
 const BASE = location.origin + location.pathname.replace(/[^/]*$/, '');
 let OV, REPS = null;
@@ -59,9 +59,8 @@ async function boot() {
   const tg = $('#tSample'); tg.checked = TSAMPLE;
   tg.onchange = () => { const u = new URL(location.href); if (tg.checked) u.searchParams.set('sample', '1'); else u.searchParams.delete('sample'); location.href = u.toString(); };
   if (TSAMPLE) { $('main.wrap').insertAdjacentHTML('afterbegin', '<div class="tsample noprint"><b>교사 화면 샘플</b> · 예시 모둠 7개(물의 양 2모둠, 빛의 유무 2모둠, pH, 염분, 온도)의 데이터예요. 실제 학급 데이터가 아니고, 바꾼 내용은 저장되지 않아요. 위쪽 ‘교사 화면 샘플’ 체크를 풀면 실제 화면으로 돌아가요.</div>'); }
-  let me; try { me = await api('/api/me'); } catch (e) { if (!TSAMPLE) return location.href = './'; }
-  if (!TSAMPLE && (!me || me.role !== 'teacher')) return location.href = './';
-  if (TSAMPLE && !localStorage.getItem('ssak_token')) { $('#logout').textContent = '로그인 화면으로'; $('#logout').onclick = () => location.href = './'; }
+  let me = null; if (localStorage.getItem('ssak_token')) { try { me = await realApi('/api/me'); } catch (e) {} }
+  if (!me || me.role !== 'teacher') return location.href = './';
   await reload(); window.onhashchange = route; route();
 }
 async function reload() { OV = await api('/api/t/overview'); REPS = null; }
@@ -85,6 +84,7 @@ const filled = v => v != null && String(v).trim() !== '';
 function parse(g) {
   const R = g.data || {}, o = { team: pj(R.team, {}), design: pj(R.design, {}), an: pj(R.an, {}), grow: pj(R.grow, {}), ai: pj(R.ai, {}), days: {} };
   Object.keys(R).forEach(k => { const m = k.match(/^d_(\d{4})(\d{2})(\d{2})$/); if (m) o.days[`${m[1]}-${m[2]}-${m[3]}`] = pj(R[k], {}); });
+  o.gm = {}; Object.keys(R).forEach(k => { const m = k.match(/^gm_(\d+)$/); if (m) o.gm[m[1]] = pj(R[k], {}); });
   o.trays = o.design.trays || [];
   o.dl = Object.keys(o.days).filter(d => Object.values(o.days[d].trays || {}).some(t => t && (t.germ != null || t.root != null || t.shoot != null))).sort();
   o.start = o.design.start || o.dl[0];
@@ -99,7 +99,7 @@ function parse(g) {
   o.steps = [
     ['팀', filled(T.no) && (T.members || []).some(m => filled(m.name))],
     ['설계', !!G.exp && filled(G.manip) && filled(G.hypoIf) && o.trays.length >= 2 && o.trays.every(t => filled(t.cond))],
-    ['관찰', o.dl.length > 0], ['분석', !!o.an.submitted], ['통계·AI', filled(o.an.stat) && filled(o.an.aiLink)], ['성장 기록', (o.grow.logs || []).length > 0]];
+    ['관찰', o.dl.length > 0], ['분석', !!o.an.submitted], ['통계·AI', filled(o.an.stat) && filled(o.an.aiLink)], ['성장 기록', (o.grow.logs || []).length > 0 || Object.values(o.gm).some(m => (m.logs || []).length > 0)]];
   return o;
 }
 const val = v => filled(v) ? esc(v) : '<span class="muted">–</span>';
@@ -159,7 +159,7 @@ async function sheetView() {
   <div class="card"><h3 style="margin-top:0">AI 활용 (통계 해석)</h3><table class="kvt"><tr><th>복사한 질문</th><td>${(o.an.aiUsed || []).map(k => esc(PNAME[k] || k)).join(', ') || '<span class="muted">–</span>'}</td></tr><tr><th>필요한 내용</th><td>${para(o.an.aiUse)}</td></tr><tr><th>필요하지 않은 내용</th><td>${para(o.an.aiDrop)}</td></tr>
     <tr><th>대화 링크</th><td>${/^https?:\/\/\S+$/.test(o.an.aiLink || '') ? `<a href="${esc(o.an.aiLink)}" target="_blank" rel="noopener noreferrer">${esc(o.an.aiLink)}</a>` : val(o.an.aiLink)}</td></tr></table></div>
   <div class="card"><h3 style="margin-top:0">화분 옮기기 · 성장 기록</h3><p>옮긴 날 ${val(o.grow.moved)} · ${val(o.grow.what)}</p><p class="small">${para(o.grow.note)}</p>
-    ${(o.grow.logs || []).length ? `<div class="tbl-wrap"><table class="tbl"><tr><th>날짜</th><th>키(mm)</th><th>잎 수</th><th class="l">관찰</th></tr>${o.grow.logs.map(l => `<tr><td>${val(l.date)}</td><td>${val(l.h)}</td><td>${val(l.leaf)}</td><td class="l">${val(l.memo)}</td></tr>`).join('')}</table></div>` : ''}</div>
+    ${growBlock(o, T, ph)}</div>
   <div class="card"><h3 style="margin-top:0">사진 <span class="muted small">${ph.length}장</span></h3><div class="gallery">${ph.map(p => `<div class="ph" data-src="${esc(p.url)}" data-cap="${esc(fmtDate(p.date) + ' · ' + (p.cond_name || ''))}"><img src="${esc(p.url)}" loading="lazy" alt=""><div class="cap">${esc(fmtDate(p.date))} ${esc(p.cond_name || '')}</div></div>`).join('') || '<p class="muted">사진이 없어요.</p>'}</div></div>`;
   $('#gSel').onchange = e => location.hash = 'sheet?g=' + e.target.value;
   $('#prt').onclick = () => { $$('#view details').forEach(d => d.open = true); print(); };
@@ -215,6 +215,22 @@ async function allView() {
 }
 
 function copyText(t, msg) { const done = ok => toast(ok ? msg : '복사가 안 됐어요.'); if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => done(true), () => { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); done(document.execCommand('copy')); a.remove(); }); }
+/* 모둠원별 화분 기록 */
+function growBlock(o, T, ph) {
+  const PC = ['#2563eb', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6'], mv = d => o.grow.moved && d ? Math.round((new Date(d + 'T00:00:00') - new Date(o.grow.moved + 'T00:00:00')) / 864e5) : null;
+  const ids = Object.keys(o.gm).sort(), nm = i => ((T.members || [])[i] || {}).name || `모둠원 ${+i + 1}`;
+  let h = '';
+  if (ids.length) {
+    const nums = [...new Set(ids.flatMap(i => (o.gm[i].logs || []).filter(l => l.h != null).map(l => mv(l.date) ?? l.date)))].sort((a, b) => a - b);
+    const series = ids.map(i => ({ name: nm(i), color: PC[i % 5], ys: nums.map(n => { const l = (o.gm[i].logs || []).find(l => l.h != null && (mv(l.date) ?? l.date) === n); return l ? l.h / 10 : null; }) })).filter(x => x.ys.some(v => v != null));
+    if (series.length) h += `<div style="margin:8px 0">${lineChart({ xs: nums.map(n => typeof n === 'number' ? n + '일째' : n), series, yLabel: '키(cm)', fine: .1, height: 280 })}</div>`;
+    h += ids.map(i => { const L = o.gm[i].logs || [], P = ph.filter(p => p.cond_id === 'P' + (+i + 1));
+      return `<h4 style="margin:14px 0 6px"><span style="color:${PC[i % 5]}">●</span> ${esc(nm(i))}${o.gm[i].plant ? ` <span class="muted small">‘${esc(o.gm[i].plant)}’</span>` : ''} <span class="muted small">기록 ${L.length}번 · 사진 ${P.length}장${o.gm[i].at ? ` · 마지막 입력 ${esc(String(o.gm[i].at).replace('T', ' '))}` : ''}</span></h4>
+        ${L.length ? `<div class="tbl-wrap"><table class="tbl"><tr><th>날짜</th><th>옮긴 뒤</th><th>키(mm)</th><th>잎 수</th><th class="l">관찰</th></tr>${L.map(l => `<tr><td>${val(l.date)}</td><td>${mv(l.date) != null ? mv(l.date) + '일째' : '–'}</td><td>${val(l.h)}</td><td>${val(l.leaf)}</td><td class="l">${val(l.memo)}</td></tr>`).join('')}</table></div>` : '<p class="muted small">기록 없음</p>'}`; }).join('');
+  }
+  if ((o.grow.logs || []).length) h += `<h4 style="margin:14px 0 6px">모둠 공동 기록</h4><div class="tbl-wrap"><table class="tbl"><tr><th>날짜</th><th>키(mm)</th><th>잎 수</th><th class="l">관찰</th></tr>${o.grow.logs.map(l => `<tr><td>${val(l.date)}</td><td>${val(l.h)}</td><td>${val(l.leaf)}</td><td class="l">${val(l.memo)}</td></tr>`).join('')}</table></div>`;
+  return h || '<p class="muted">아직 성장 기록이 없어요.</p>';
+}
 /* 일차별 그래프: 모둠·쟁반 골라 보기 */
 function trendCard(gs) {
   const MET = { rate: ['발아율', '%', 0, (o, d, id) => o.rate(d, id)], germ: ['누적 발아 수', '개', 0, (o, d, id) => ((o.days[d].trays || {})[id] || {}).germ ?? null],
@@ -305,7 +321,7 @@ async function photosView() {
   const days = [...new Set(ph.map(p => p.day).filter(v => v != null))].sort((a, b) => a - b), trays = [...new Set(ph.map(p => p.tray).filter(Boolean))].sort();
   const list = ph.filter(p => (!PF.g || String(p.group_id) === PF.g) && (!PF.day || String(p.day) === PF.day) && (!PF.tray || p.tray === PF.tray))
     .sort((a, b) => (a.day ?? 999) - (b.day ?? 999) || String(a.nickname).localeCompare(b.nickname) || a.tray.localeCompare(b.tray));
-  const tn = t => t === 'P' ? '화분' : '쟁반' + t, cap = p => `${p.nickname} · ${p.day != null ? p.day + '일차' : fmtDate(p.date)} · ${tn(p.tray)}${P[p.group_id] ? ' (' + ((P[p.group_id].trays.find(t => t.id === p.tray) || {}).cond || '') + ')' : ''}`;
+  const tn = t => t === 'P' ? '화분' : /^P\d+$/.test(t) ? '화분' + t.slice(1) : '쟁반' + t, cap = p => /^P/.test(p.tray) ? `${p.nickname} · ${fmtDate(p.date)} · ${p.cond_name || tn(p.tray)}` : `${p.nickname} · ${p.day != null ? p.day + '일차' : fmtDate(p.date)} · ${tn(p.tray)}${P[p.group_id] ? ' (' + ((P[p.group_id].trays.find(t => t.id === p.tray) || {}).cond || '') + ')' : ''}`;
   const groupBy = PF.g ? (p => p.day != null ? p.day + '일차' : fmtDate(p.date)) : (p => p.nickname);
   const sec = {}; list.forEach(p => (sec[groupBy(p)] ||= []).push(p));
   const sel = (id, label, opts, v) => `<label class="f" style="margin:0">${label}</label><select class="in" id="${id}" style="max-width:200px"><option value="">전체</option>${opts.map(([k, t]) => `<option value="${esc(k)}" ${String(k) === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;

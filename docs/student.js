@@ -52,8 +52,11 @@ function loadDoc() {
   D.team = pj(R.team, {}); D.design = pj(R.design, {}); D.an = pj(R.an, {}); D.grow = pj(R.grow, {}); D.ai = pj(R.ai, {});
   DAYS = {};
   Object.keys(R).forEach(k => { const m = k.match(/^d_(\d{4})(\d{2})(\d{2})$/); if (m) DAYS[`${m[1]}-${m[2]}-${m[3]}`] = pj(R[k], {}); });
+  D.gm = {}; Object.keys(R).forEach(k => { const m = k.match(/^gm_(\d+)$/); if (m) D.gm[m[1]] = pj(R[k], {}); });
   ensureDoc();
+  SAVED = docData();
 }
+let SAVED = {};
 function ensureDoc() {
   const T = D.team; T.no ||= ''; T.members ||= ROLES.map(r => ({ sid: '', name: '', role: r }));
   const G = D.design;
@@ -68,6 +71,7 @@ function ensureDoc() {
 function docData() {
   const o = { team: JSON.stringify(D.team), design: JSON.stringify(D.design), an: JSON.stringify(D.an), grow: JSON.stringify(D.grow), ai: JSON.stringify(D.ai) };
   Object.entries(DAYS).forEach(([d, v]) => { o[dkey(d)] = JSON.stringify(v); });
+  Object.entries(D.gm || {}).forEach(([i, v]) => { o['gm_' + i] = JSON.stringify(v); });
   return o;
 }
 
@@ -84,7 +88,11 @@ async function saveNow() {
   if (SAMPLE_MODE) { setSave('saved', ' (샘플·저장 안 함)'); return; }
   if (saving) { again = true; return; }
   saving = true; setSave('saving');
-  try { await api('/api/report', { method: 'PUT', body: { data: docData() } }); setSave('saved'); }
+  try {
+    const all = docData(), patch = {}; Object.keys(all).forEach(k => { if (all[k] !== SAVED[k]) patch[k] = all[k]; });
+    if (Object.keys(patch).length) { await api('/api/report', { method: 'PUT', body: { patch } }); Object.assign(SAVED, patch); }
+    setSave('saved');
+  }
   catch (e) { setSave('error'); toast(e.message); }
   saving = false; if (again) { again = false; saveNow(); }
 }
@@ -136,7 +144,7 @@ function done(r) {
     design: !!G.exp && filled(G.manip) && filled(G.dep) && filled(G.hypoIf) && trays().length >= 2 && trays().every(t => filled(t.cond)),
     journal: dayList().length >= 1, table: dayList().length >= 3,
     analysis: !!D.an.submitted, stats: filled(D.an.stat) && filled(D.an.aiLink),
-    grow: D.grow.logs.length > 0,
+    grow: D.grow.logs.length > 0 || Object.values(D.gm).some(m => (m.logs || []).length),
   })[r] || false;
 }
 const stepItems = n => PAGES.filter(p => p[2] === n).map(p => p[0]);
@@ -177,13 +185,13 @@ const realApi = api;
 api = async function (path, opt = {}) { return SAMPLE_MODE ? sampleApi(path, opt) : realApi(path, opt); };
 async function boot() {
   const wantSample = new URLSearchParams(location.search).get('sample') === '1' || sessionStorage.getItem('ssak_sample') === '1';
-  let real = null;
+  let real = null, authed = false;
   if (localStorage.getItem('ssak_token')) {
-    try { const me = await realApi('/api/me'); if (me.role === 'student') { const [report, photos] = await Promise.all([realApi('/api/report'), realApi('/api/photos')]); real = { me, report, photos }; } else if (!wantSample) return location.href = './'; }
+    try { const me = await realApi('/api/me'); authed = me.role === 'student' || me.role === 'teacher'; if (me.role === 'student') { const [report, photos] = await Promise.all([realApi('/api/report'), realApi('/api/photos')]); real = { me, report, photos }; } else if (!wantSample) return location.href = './'; }
     catch (e) { if (!wantSample) { V().innerHTML = `<div class="sec"><p>${esc(e.message)}</p><a class="btn" href="./">처음으로</a></div>`; return; } }
   }
   if (wantSample || !real) {
-    if (!wantSample) return location.href = './';
+    if (!wantSample || !authed) { sessionStorage.removeItem('ssak_sample'); return location.href = './'; }
     SAMPLE_MODE = true; sessionStorage.setItem('ssak_sample', '1');
     const s = buildSample(); s.me._real = !!real; ME = s.me; REPORT = s.report; PHOTOS = s.photos;
   } else { ME = real.me; REPORT = real.report; PHOTOS = real.photos; }
@@ -222,7 +230,7 @@ function pageState(r) {
     journal: Object.keys(DAYS).length > 0, table: dayList().length > 0,
     analysis: ['rate', 'root', 'shoot', 'concl'].some(k => filled(an[k])),
     stats: filled(an.stat) || filled(an.aiUse) || filled(an.aiLink) || (an.aiUsed || []).length > 0,
-    grow: filled(D.grow.moved) || PHOTOS.some(p => p.cond_id === 'P'),
+    grow: filled(D.grow.moved) || PHOTOS.some(isPot),
   })[r];
   return any ? 'doing' : 'todo';
 }
@@ -240,7 +248,7 @@ function statusHTML() {
     <div class="sx"><div class="sx-h"><b>무씨 관찰 현황</b>${last ? `<span class="sx-pct">${lastN}일차</span>` : ''}</div>
       ${last ? `<p class="sx-p"><b>${lastN}일차</b> ${fmtDate(last)}까지 관찰했어요. 기록한 날은 <b>${ds.length}일</b>이에요.${miss.length ? `<br><span class="muted small">기록이 없는 날: ${miss.map(n => n + '일차').join(', ')}</span>` : ''}</p>
         <table class="tbl small sx-t"><tr><th class="l">쟁반</th><th>발아</th><th>뿌리</th><th>줄기</th></tr>${trays().map((t, i) => { const v = lv[t.id] || {}; return `<tr><td class="l"><i class="dot" style="background:${tcol(i)}"></i>${t.id} <span class="muted">${esc(t.cond || '')}</span></td><td>${v.germ != null ? `${v.germ}/${v.seeds ?? t.seeds}` : '–'}</td><td>${v.root != null ? v.root + 'mm' : '–'}</td><td>${v.shoot != null ? v.shoot + 'mm' : '–'}</td></tr>`; }).join('')}</table>
-        <div class="muted small">마지막 관찰 날의 값이에요. 사진 ${PHOTOS.filter(p => p.cond_id !== 'P').length}장${PHOTOS.some(p => p.cond_id === 'P') ? ` · 화분 사진 ${PHOTOS.filter(p => p.cond_id === 'P').length}장` : ''}</div>`
+        <div class="muted small">마지막 관찰 날의 값이에요. 사진 ${PHOTOS.filter(p => !isPot(p)).length}장${PHOTOS.some(isPot) ? ` · 화분 사진 ${PHOTOS.filter(isPot).length}장` : ''}</div>`
       : `<p class="sx-p muted">아직 관찰 기록이 없어요. ${done('design') ? '<a href="#journal">관찰 일지</a>에서 첫 기록을 남겨 보세요.' : '<a href="#design">탐구 설계</a>를 먼저 마쳐 주세요.'}</p>`}</div></div>`;
 }
 VIEWS.home = function () {
@@ -673,29 +681,57 @@ function statsPrompt(A) {
    ===================================================================== */
 function movedDay(d) { const m = D.grow.moved; if (!m || !d) return null; return Math.round((new Date(d + 'T00:00:00') - new Date(m + 'T00:00:00')) / 864e5); }
 const movedTxt = d => { const n = movedDay(d); return n == null ? '' : n === 0 ? '옮긴 날' : n > 0 ? `옮긴 지 ${n}일째` : `옮기기 ${-n}일 전`; };
+const isPot = p => /^P\d*$/.test(p.cond_id || '');
+const memName = i => (D.team.members[i] || {}).name || `모둠원 ${+i + 1}`;
+const meKey = () => 'ssak_me_' + (ME.group.id ?? 's') + (SAMPLE_MODE ? '_sample' : '');
+function getMe() { try { const v = localStorage.getItem(meKey()); return v == null ? null : v; } catch (e) { return null; } }
+function setMe(i) { try { localStorage.setItem(meKey(), String(i)); } catch (e) {} }
+const PCOL = ['#2563eb', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6'];
 VIEWS.grow = function () {
-  const Gr = D.grow, L = Gr.logs;
-  const pots = PHOTOS.filter(p => p.cond_id === 'P'), byD = {}; pots.forEach(p => (byD[p.date] ||= []).push(p));
-  V().innerHTML = `${head('3·4', '화분 옮기기 · 성장 기록', '발아 관찰이 끝나면 무씨를 화분으로 옮기고, 집에서 자라는 모습을 기록해요.')}
-  <div class="sec"><h3>화분으로 옮기기</h3><div class="grid2"><div><label class="f">옮긴 날</label>${ip('grow.moved', '', 'date')}</div><div><label class="f">옮긴 쟁반·개수</label>${ip('grow.what', '예: 쟁반A에서 튼튼한 3개')}</div></div>
+  const Gr = D.grow, mem = D.team.members.map((m, i) => i).filter(i => filled(D.team.members[i].name) || i < 3), me = getMe();
+  const my = me == null ? null : (D.gm[me] ||= { logs: [] }); if (my) my.logs ||= [];
+  const pots = PHOTOS.filter(p => p.cond_id === 'P' + (+me + 1)), byD = {}; pots.forEach(p => (byD[p.date] ||= []).push(p));
+  // 모둠원 비교 그래프
+  const nums = [...new Set(mem.flatMap(i => ((D.gm[i] || {}).logs || []).filter(l => l.h != null && l.date).map(l => movedDay(l.date) ?? l.date)))].sort((a, b) => (typeof a === 'number' && typeof b === 'number') ? a - b : String(a).localeCompare(String(b)));
+  const cmpSeries = mem.map(i => ({ name: memName(i), color: PCOL[i % PCOL.length], ys: nums.map(n => { const l = ((D.gm[i] || {}).logs || []).find(l => l.h != null && (movedDay(l.date) ?? l.date) === n); return l ? l.h / 10 : null; }) })).filter(x => x.ys.some(v => v != null));
+  V().innerHTML = `${head('3·4', '화분 옮기기 · 성장 기록', '발아 관찰이 끝나면 무씨를 화분으로 옮기고, 모둠원이 각자 집에서 자기 화분을 기록해요.')}
+  <div class="sec"><h3>화분으로 옮기기 <small class="muted">모둠 공동</small></h3><div class="grid2"><div><label class="f">옮긴 날</label>${ip('grow.moved', '', 'date')}</div><div><label class="f">옮긴 쟁반·개수</label>${ip('grow.what', '예: 쟁반B에서 튼튼한 3개를 한 사람에 하나씩')}</div></div>
     <label class="f">옮길 때 관찰한 점</label>${tx('grow.note', '예: 뿌리가 길어서 흙을 깊게 팠다. 떡잎이 초록색이었다.', 2)}</div>
-  <div class="sec"><h3>집에서 성장 기록</h3>
-    ${L.length ? `<div class="tbl-wrap"><table class="tbl form"><tr><th style="width:150px">날짜</th><th style="width:100px">옮긴 뒤</th><th style="width:100px">키(mm)</th><th style="width:80px">잎 수</th><th>관찰 내용</th><th style="width:110px">그날 사진</th><th style="width:44px"></th></tr>
-      ${L.map((g, i) => `<tr><td>${ip(`grow.logs.${i}.date`, '', 'date')}</td><td class="small">${movedTxt(g.date) || '–'}</td><td>${ip(`grow.logs.${i}.h`, '', 'number')}</td><td>${ip(`grow.logs.${i}.leaf`, '', 'number')}</td><td>${ip(`grow.logs.${i}.memo`, '예: 본잎이 나왔다')}</td>
+  <div class="sec"><h3>나는 누구인가요?</h3><div class="muted small">이 기기에서 기록할 사람을 골라요. 한 번 고르면 이 기기에서는 기억해 둬요. 내 화분만 기록하고, 다른 모둠원 기록은 아래에서 볼 수 있어요.</div>
+    <div class="mepick">${mem.map(i => `<button class="mebtn ${String(i) === me ? 'on' : ''}" data-me="${i}"><i style="background:${PCOL[i % PCOL.length]}"></i>${esc(memName(i))}<small>${((D.gm[i] || {}).logs || []).length}번 기록</small></button>`).join('')}</div>
+    ${mem.some(i => !filled(D.team.members[i].name)) ? '<div class="tip">모둠원 이름이 비어 있어요. <a href="#team">팀 구성</a>에서 이름을 적으면 여기에 보여요.</div>' : ''}</div>
+  ${my ? `<div class="sec mysec" style="border-left:5px solid ${PCOL[me % PCOL.length]}"><h3>${esc(memName(me))}의 화분</h3>
+    <label class="f">내 화분 이름 (선택)</label><input class="in" id="myPlant" value="${esc(my.plant || '')}" placeholder="예: 무럭이" style="max-width:240px">
+    ${my.logs.length ? `<div class="tbl-wrap" style="margin-top:10px"><table class="tbl form"><tr><th style="width:150px">날짜</th><th style="width:96px">옮긴 뒤</th><th style="width:96px">키(mm)</th><th style="width:76px">잎 수</th><th>관찰 내용</th><th style="width:100px">그날 사진</th><th style="width:44px"></th></tr>
+      ${my.logs.map((g, i) => `<tr><td><input class="in" type="date" data-ml="${i}" data-f="date" value="${esc(g.date || '')}"></td><td class="small">${movedTxt(g.date) || '–'}</td><td><input class="in" type="number" step="1" min="0" data-ml="${i}" data-f="h" value="${g.h ?? ''}"></td><td><input class="in" type="number" step="1" min="0" data-ml="${i}" data-f="leaf" value="${g.leaf ?? ''}"></td><td><input class="in" data-ml="${i}" data-f="memo" value="${esc(g.memo || '')}" placeholder="예: 본잎이 나왔다"></td>
         <td><div class="logph">${(byD[g.date] || []).slice(0, 2).map(p => `<img src="${esc(p.url)}" data-src="${esc(p.url)}" alt="">`).join('') || '<span class="muted small">–</span>'}</div></td><td><button class="btn sm" data-dl="${i}" aria-label="지우기">×</button></td></tr>`).join('')}</table></div>` : '<p class="muted">아직 기록이 없어요.</p>'}
-    <button class="btn" id="addG" style="margin-top:10px">+ 오늘 기록 추가</button>
-    ${L.filter(g => g.h != null).length >= 2 ? `<div class="chart-big" style="margin-top:14px">${lineChart({ xs: L.filter(g => g.h != null).map(g => (movedDay(g.date) != null ? movedDay(g.date) + '일째' : (g.date || '').slice(5))), series: [{ name: '키', color: TCOL[0], ys: L.filter(g => g.h != null).map(g => g.h / 10) }], yLabel: 'cm', fine: 0.1, height: 340 })}<div class="muted small">키는 cm로 바꿔 그렸어요. 가는 눈금 한 칸이 0.1cm예요.</div></div>` : ''}</div>
-  <div class="sec"><h3>성장 사진</h3>
-    <div class="row"><label class="f" style="margin:0">찍은 날</label><input class="in" type="date" id="potDate" value="${todayKST()}" style="max-width:180px"><label class="btn pri upl">사진 올리기<input type="file" accept="image/*" id="potUp" hidden></label></div>
-    <div class="muted small" style="margin-top:6px">며칠 뒤에 올리더라도 <b>사진을 찍은 날</b>을 골라 주세요. 날짜별로 정리돼요.</div>
-    <div class="potgrid">${Object.keys(byD).sort().map(d => `<div class="potday"><h4>${fmtDate(d)}<small>${movedTxt(d)}</small></h4><div class="phs">${byD[d].map(p => `<div class="ph"><img src="${esc(p.url)}" alt="" data-src="${esc(p.url)}"><button class="phdel" data-del="${p.id}" aria-label="삭제">×</button></div>`).join('')}</div></div>`).join('') || '<p class="muted">아직 사진이 없어요.</p>'}</div></div>`;
+    <button class="btn pri" id="addG" style="margin-top:10px">+ 오늘 기록 추가</button>
+    <h4 style="margin:18px 0 6px">내 화분 사진</h4>
+    <div class="row"><label class="f" style="margin:0">찍은 날</label><input class="in" type="date" id="potDate" value="${todayKST()}" style="max-width:180px"><label class="btn upl">사진 올리기<input type="file" accept="image/*" id="potUp" hidden></label></div>
+    <div class="potgrid">${Object.keys(byD).sort().map(d => `<div class="potday"><h4>${fmtDate(d)}<small>${movedTxt(d)}</small></h4><div class="phs">${byD[d].map(p => `<div class="ph"><img src="${esc(p.url)}" alt="" data-src="${esc(p.url)}"><button class="phdel" data-del="${p.id}" aria-label="삭제">×</button></div>`).join('')}</div></div>`).join('') || '<p class="muted">아직 사진이 없어요.</p>'}</div></div>`
+  : '<div class="lockcard"><b>위에서 내 이름을 먼저 골라 주세요</b><p class="muted small">그다음 내 화분의 키, 잎 수, 관찰 내용, 사진을 기록할 수 있어요.</p></div>'}
+  <div class="sec"><div class="row"><h3 style="margin:0;flex:1">모둠원 화분 비교</h3><button class="btn sm" id="pull">다른 모둠원 기록 새로 불러오기</button></div>
+    ${cmpSeries.length ? `<div class="chart-big" style="margin-top:10px">${lineChart({ xs: nums.map(n => typeof n === 'number' ? n + '일째' : String(n).slice(5)), series: cmpSeries, yLabel: 'cm', fine: 0.1, height: 340 })}</div><div class="muted small">키(cm) · 가로축은 화분으로 옮긴 뒤 며칠째인지예요 · 가는 눈금 한 칸이 0.1cm예요</div>` : '<p class="muted">아직 비교할 기록이 없어요.</p>'}
+    <div class="memcards">${mem.map(i => { const L = (D.gm[i] || {}).logs || [], last = [...L].filter(l => l.h != null).pop(), ph = PHOTOS.filter(p => p.cond_id === 'P' + (i + 1)), lp = ph[0];
+      return `<div class="memcard"><div class="mc-h"><i style="background:${PCOL[i % PCOL.length]}"></i><b>${esc(memName(i))}</b>${(D.gm[i] || {}).plant ? `<span class="muted small">‘${esc(D.gm[i].plant)}’</span>` : ''}</div>
+        ${lp ? `<img src="${esc(lp.url)}" data-src="${esc(lp.url)}" alt="">` : '<div class="mc-noph">사진 없음</div>'}
+        <div class="small">${last ? `${fmtDate(last.date)} · 키 ${last.h}mm${last.leaf != null ? ` · 잎 ${last.leaf}장` : ''}` : '기록 없음'}</div><div class="muted small">기록 ${L.length}번 · 사진 ${ph.length}장</div></div>`; }).join('')}</div>
+    ${Gr.logs.length ? `<details style="margin-top:12px"><summary class="small" style="cursor:pointer">예전 모둠 공동 기록 ${Gr.logs.length}개 보기</summary><table class="tbl small" style="margin-top:6px"><tr><th>날짜</th><th>키(mm)</th><th>잎</th><th class="l">관찰</th></tr>${Gr.logs.map(l => `<tr><td>${esc(l.date || '')}</td><td>${l.h ?? ''}</td><td>${l.leaf ?? ''}</td><td class="l">${esc(l.memo || '')}</td></tr>`).join('')}</table></details>` : ''}</div>`;
   bind();
-  $('#addG').onclick = () => { L.push({ date: todayKST(), h: null, leaf: null, memo: '' }); dirty(); VIEWS.grow(); };
-  $$('[data-dl]').forEach(b => b.onclick = () => { L.splice(+b.dataset.dl, 1); dirty(); VIEWS.grow(); });
-  $$('.ph img, .logph img').forEach(i => i.onclick = () => lightbox(i.dataset.src, ''));
+  $$('[data-me]').forEach(b => b.onclick = () => { setMe(b.dataset.me); VIEWS.grow(); toast(`${memName(b.dataset.me)}(으)로 기록해요.`); });
+  $$('.memcard img, .ph img, .logph img').forEach(i => i.onclick = () => lightbox(i.dataset.src, ''));
+  $('#pull').onclick = async () => {
+    if (SAMPLE_MODE) return toast('샘플에서는 새로 불러올 기록이 없어요.');
+    await saveNow(); try { const r = await api('/api/report'); const R = r.data || {}; Object.keys(R).forEach(k => { if (/^gm_\d+$/.test(k) && k !== 'gm_' + me) { D.gm[k.slice(3)] = pj(R[k], {}); SAVED[k] = R[k]; } }); PHOTOS = await api('/api/photos'); VIEWS.grow(); toast('새로 불러왔어요.'); } catch (e) { toast(e.message); } };
+  if (!my) return;
+  const stamp = () => { my.by = memName(me); my.at = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16); };
+  $('#myPlant').addEventListener('input', e => { my.plant = e.target.value; stamp(); dirty(); });
+  $$('[data-ml]').forEach(el => el.addEventListener(el.type === 'date' ? 'change' : 'input', () => { const g = my.logs[+el.dataset.ml]; g[el.dataset.f] = el.type === 'number' ? (el.value === '' ? null : Number(el.value)) : el.value; stamp(); dirty(); if (el.dataset.f === 'date') VIEWS.grow(); }));
+  $('#addG').onclick = () => { my.logs.push({ date: todayKST(), h: null, leaf: null, memo: '' }); stamp(); dirty(); VIEWS.grow(); };
+  $$('[data-dl]').forEach(b => b.onclick = () => { if (!confirm('이 기록을 지울까요?')) return; my.logs.splice(+b.dataset.dl, 1); stamp(); dirty(); VIEWS.grow(); });
   $$('[data-del]').forEach(b => b.onclick = async () => { if (!confirm('이 사진을 지울까요?')) return; try { await api('/api/photos/' + b.dataset.del, { method: 'DELETE' }); PHOTOS = PHOTOS.filter(p => String(p.id) !== b.dataset.del); VIEWS.grow(); } catch (e) { toast(e.message); } });
   $('#potUp').onchange = async e => { const f = e.target.files[0]; if (!f) return; const d = $('#potDate').value || todayKST(); toast('사진을 올리는 중…');
-    try { PHOTOS.unshift(await api('/api/photos', { method: 'POST', body: { data: await toDataURL(await shrinkImage(f)), date: d, cond_id: 'P', cond_name: '화분', caption: '화분 ' + (movedTxt(d) || d) } })); toast('사진을 올렸어요.'); VIEWS.grow(); } catch (er) { toast(er.message); } };
+    try { PHOTOS.unshift(await api('/api/photos', { method: 'POST', body: { data: await toDataURL(await shrinkImage(f)), date: d, cond_id: 'P' + (+me + 1), cond_name: '화분·' + memName(me), caption: `${memName(me)} 화분 ${movedTxt(d) || d}` } })); toast('사진을 올렸어요.'); VIEWS.grow(); } catch (er) { toast(er.message); } };
 };
 
 /* ---------------- 샘플 모드 서버 흉내 ---------------- */
