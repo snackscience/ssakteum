@@ -1,14 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" font-family="Pretendard, 'Noto Sans KR', 'Malgun Gothic', sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 800" font-family="Pretendard, 'Noto Sans KR', 'Malgun Gothic', sans-serif">
   <defs>
     <linearGradient id="coat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b07a4a"/><stop offset="1" stop-color="#7a4b26"/></linearGradient>
     <linearGradient id="cot" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3e7a6"/><stop offset="1" stop-color="#dcc66e"/></linearGradient>
     <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#86d16a"/><stop offset="1" stop-color="#3f9b2f"/></linearGradient>
     <marker id="dot" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6"><circle cx="5" cy="5" r="4" fill="#1d4ed8"/></marker>
   </defs>
-  <rect width="1000" height="620" rx="24" fill="#f8fbff"/>
+  <rect width="1000" height="800" rx="24" fill="#f8fbff"/>
 
   <!-- ① 무씨의 구조 -->
-  <text x="40" y="52" font-size="22" font-weight="800" fill="#0b2a6b">① 무씨의 구조 <tspan font-size="15" font-weight="600" fill="#64748b">(반으로 자른 모습, 실제 지름 약 3mm)</tspan></text>
+  <text x="40" y="52" font-size="22" font-weight="800" fill="#0b2a6b">① 무씨의 구조 <tspan font-size="15" font-weight="600" fill="#64748b">(실제 지름 약 3mm)</tspan></text>
+  <text x="40" y="84" font-size="15" font-weight="800" fill="#1d4ed8">종단면 <tspan font-weight="600" fill="#475569">세로로 자른 모습</tspan></text>
   <g transform="translate(205 205)">
     <ellipse cx="0" cy="0" rx="118" ry="102" fill="url(#coat)"/>
     <ellipse cx="0" cy="0" rx="104" ry="88" fill="#f7efd9"/>
@@ -78,11 +79,49 @@
   <g font-size="12.5" fill="#475569"><circle cx="760" cy="590" r="5" fill="#ef4444"/><text x="771" y="595">뿌리와 줄기가 만나는 곳</text></g>
 
   <!-- 아래 안내 -->
-  <rect x="40" y="480" width="480" height="110" rx="16" fill="#eaf1ff"/>
-  <g font-size="14.5" fill="#0f1e3d">
-    <text x="60" y="510" font-weight="800" fill="#1d4ed8">이렇게 재요</text>
-    <text x="60" y="536"><tspan font-weight="800" fill="#d97706">뿌리 길이</tspan> = 뿌리와 줄기가 만나는 곳 → 뿌리 끝</text>
-    <text x="60" y="560"><tspan font-weight="800" fill="#059669">줄기 길이</tspan> = 뿌리와 줄기가 만나는 곳 → 떡잎이 붙은 곳</text>
-    <text x="60" y="582" font-size="12.5" fill="#475569">줄기가 나오기 전에는 씨앗이 붙은 곳부터 뿌리 끝까지 재요. 단위는 mm예요.</text>
+  <rect x="560" y="620" width="415" height="150" rx="16" fill="#eaf1ff"/>
+  <g font-size="14" fill="#0f1e3d">
+    <text x="580" y="650" font-weight="800" fill="#1d4ed8">이렇게 재요</text>
+    <text x="580" y="678"><tspan font-weight="800" fill="#d97706">뿌리 길이</tspan> = 뿌리와 줄기가 만나는 곳 → 뿌리 끝</text>
+    <text x="580" y="704"><tspan font-weight="800" fill="#059669">줄기 길이</tspan> = 뿌리와 줄기가 만나는 곳 → 떡잎이 붙은 곳</text>
+    <text x="580" y="730" font-size="12.5" fill="#475569">줄기가 나오기 전에는 씨앗이 붙은 곳부터 뿌리 끝까지 재요.</text>
+    <text x="580" y="750" font-size="12.5" fill="#475569">단위는 mm예요.</text>
+  </g>
+
+  <!-- 횡단면 -->
+  <line x1="40" y1="400" x2="520" y2="400" stroke="#dbe5f5" stroke-width="1.5"/>
+  <text x="40" y="432" font-size="15" font-weight="800" fill="#d97706">횡단면 <tspan font-weight="600" fill="#475569">가로로 자른 모습</tspan></text>
+  <g transform="translate(170 575)">
+    <ellipse cx="0" cy="0" rx="112" ry="104" fill="url(#coat)"/>
+    <ellipse cx="0" cy="0" rx="98" ry="90" fill="#f7efd9"/>
+    <g transform="translate(0 -6)">
+      <path d="M-84,-34 C-90,40 -44,84 0,84 C44,84 90,40 84,-34 C80,-40 70,-42 64,-38 C68,24 36,62 0,62 C-36,62 -68,24 -64,-38 C-70,-42 -80,-40 -84,-34 Z" fill="url(#cot)" stroke="#b39436" stroke-width="2.5"/>
+      <path d="M-58,-24 C-62,30 -32,54 0,54 C32,54 62,30 58,-24 C54,-30 46,-31 40,-27 C42,14 22,34 0,34 C-22,34 -42,14 -40,-27 C-46,-31 -54,-30 -58,-24 Z" fill="#efe0a0" stroke="#b39436" stroke-width="2"/>
+      <circle cx="0" cy="-6" r="31" fill="#e9d9a8" stroke="#c7a95a" stroke-width="2"/>
+      <circle cx="0" cy="-6" r="12" fill="none" stroke="#d6bf7c" stroke-width="1.5" stroke-dasharray="3 3"/>
+    </g>
+  </g>
+  <g font-size="16" fill="#0f1e3d" font-weight="700">
+    <line x1="276" y1="530" x2="320" y2="486" stroke="#1d4ed8" stroke-width="2" marker-start="url(#dot)"/>
+    <text x="326" y="484">종피</text>
+    <line x1="170" y1="563" x2="320" y2="534" stroke="#1d4ed8" stroke-width="2" marker-start="url(#dot)"/>
+    <text x="326" y="532">어린뿌리 (동그랗게 보여요)</text>
+    <line x1="222" y1="590" x2="320" y2="584" stroke="#1d4ed8" stroke-width="2" marker-start="url(#dot)"/>
+    <text x="326" y="582">안쪽 떡잎</text>
+    <line x1="245" y1="628" x2="320" y2="634" stroke="#1d4ed8" stroke-width="2" marker-start="url(#dot)"/>
+    <text x="326" y="632">바깥쪽 떡잎</text>
+    <text x="326" y="652" font-size="13" font-weight="500" fill="#475569">두 장 모두 반으로 접혀 있어요</text>
+  </g>
+  <text x="40" y="715" font-size="13.5" fill="#334155">떡잎 두 장이 반으로 접혀 포개져 있고, 접힌 홈 안에 어린뿌리가 끼어 있어요.</text>
+  <!-- 자르는 방향 -->
+  <g transform="translate(44 735)">
+    <rect width="476" height="46" rx="12" fill="#fff" stroke="#e2e8f0"/>
+    <text x="14" y="28" font-size="13" font-weight="800" fill="#0f1e3d">자르는 방향</text>
+    <ellipse cx="128" cy="23" rx="20" ry="16" fill="url(#coat)"/>
+    <line x1="128" y1="2" x2="128" y2="44" stroke="#1d4ed8" stroke-width="2.5" stroke-dasharray="4 3"/>
+    <text x="158" y="28" font-size="13" fill="#1d4ed8" font-weight="700">세로 → 종단면</text>
+    <ellipse cx="300" cy="23" rx="20" ry="16" fill="url(#coat)"/>
+    <line x1="272" y1="23" x2="328" y2="23" stroke="#d97706" stroke-width="2.5" stroke-dasharray="4 3"/>
+    <text x="340" y="28" font-size="13" fill="#d97706" font-weight="700">가로 → 횡단면</text>
   </g>
 </svg>
