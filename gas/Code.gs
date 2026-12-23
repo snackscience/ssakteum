@@ -348,6 +348,7 @@ function extra_(e) {
 function recRow_(gid, p, b) {
   if (!isDate_(b.date)) fail_(400, '날짜를 골라 주세요.');
   var cond = p.conditions.filter(function (c) { return c.id === b.cond_id; })[0];
+  if (!cond && b.cond_id && /^[A-Za-z0-9_]{1,12}$/.test(String(b.cond_id))) cond = { id: String(b.cond_id), name: String(b.cond_name || '').slice(0, 30) };
   if (!cond) fail_(400, '조건을 골라 주세요.');
   var ex = rows_('records').filter(function (r) { return Number(r.group_id) === gid && r.date === b.date && r.cond_id === cond.id; })[0];
   var row = { id: ex ? ex.id : nextId_('records'), group_id: gid, date: b.date, cond_id: cond.id, cond_name: cond.name, is_base: cond.isBase ? 1 : 0,
@@ -389,6 +390,7 @@ function savePhoto_(gid, b) {
   if (mm[2].length > 7 * 1024 * 1024) fail_(400, '사진이 너무 커요.');
   var p = getPlan_(gid);
   var cond = p.conditions.filter(function (c) { return c.id === b.cond_id; })[0];
+  if (!cond && b.cond_id && /^[A-Za-z0-9_]{1,12}$/.test(String(b.cond_id))) cond = { id: String(b.cond_id), name: String(b.cond_name || '').slice(0, 30) };
   var date = isDate_(b.date) ? b.date : now_().slice(0, 10);
   var blob = Utilities.newBlob(Utilities.base64Decode(mm[2]), mm[1], 'g' + gid + '_' + date + '_' + (cond ? cond.id : 'x') + '_' + Date.now() + '.jpg');
   var file = folder_().createFile(blob);
@@ -418,7 +420,7 @@ function saveReport_(gid, b) {
     var r = rows_('reports').filter(function (x) { return Number(x.group_id) === gid; })[0];
     if (r && r.submitted_at) fail_(409, '제출한 보고서는 고칠 수 없어요. 선생님께 말씀드려 주세요.');
     var data = {}, src = b.data || {};
-    for (var k in src) if (/^[a-z_0-9]{1,30}$/.test(k)) data[k] = String(src[k]).slice(0, 5000);
+    for (var k in src) if (/^[a-z_0-9]{1,30}$/.test(k)) data[k] = String(src[k]).slice(0, 20000);
     var js = JSON.stringify(data);
     if (js.length > 135000) fail_(413, '보고서 내용이 너무 길어요. 긴 칸을 조금 줄여 주세요.');
     var row = { group_id: gid, data: js.slice(0, 45000), data2: js.slice(45000, 90000), data3: js.slice(90000), submitted_at: null, updated_at: now_() };
