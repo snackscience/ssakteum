@@ -212,6 +212,37 @@ function route() {
 /* =====================================================================
    처음 화면
    ===================================================================== */
+/* 처음 화면 현황 */
+function pageState(r) {
+  if (done(r)) return 'done';
+  const T = D.team, G = D.design, an = D.an;
+  const any = ({
+    team: filled(T.no) || T.members.some(m => filled(m.name) || filled(m.sid)),
+    design: !!G.exp || filled(G.topic) || filled(G.problem) || trays().some(t => filled(t.cond)) || filled(G.manip) || filled(G.hypoIf),
+    journal: Object.keys(DAYS).length > 0, table: dayList().length > 0,
+    analysis: ['rate', 'root', 'shoot', 'concl'].some(k => filled(an[k])),
+    stats: filled(an.stat) || filled(an.aiUse) || filled(an.aiLink) || (an.aiUsed || []).length > 0,
+    grow: filled(D.grow.moved) || PHOTOS.some(p => p.cond_id === 'P'),
+  })[r];
+  return any ? 'doing' : 'todo';
+}
+function statusHTML() {
+  const items = FLOW.filter(r => !['guide', 'theory'].includes(r)), st = items.map(r => [r, pageState(r)]);
+  const pct = Math.round(st.reduce((a, [, v]) => a + (v === 'done' ? 1 : v === 'doing' ? .5 : 0), 0) / st.length * 100);
+  const ds = dayList(), last = ds[ds.length - 1], lastN = last ? dayNo(last) : 0;
+  const miss = last ? Array.from({ length: lastN }, (_, i) => i + 1).filter(n => !ds.some(d => dayNo(d) === n)) : [];
+  const lab = { done: '완료', doing: '작성 중', todo: '아직' };
+  const lv = last ? (DAYS[last].trays || {}) : {};
+  return `<div class="status2">
+    <div class="sx"><div class="sx-h"><b>보고서 작성 현황</b><span class="sx-pct">${pct}%</span></div>
+      <div class="sx-bar"><i style="width:${pct}%"></i></div>
+      <ul class="sx-list">${st.map(([r, v]) => `<li class="${v}"><a href="#${r}"><span class="sx-dot"></span>${esc(TITLE[r])}<span class="sx-tag">${r === 'analysis' && v === 'done' ? '제출함' : lab[v]}</span></a></li>`).join('')}</ul></div>
+    <div class="sx"><div class="sx-h"><b>무씨 관찰 현황</b>${last ? `<span class="sx-pct">${lastN}일차</span>` : ''}</div>
+      ${last ? `<p class="sx-p"><b>${lastN}일차</b> ${fmtDate(last)}까지 관찰했어요. 기록한 날은 <b>${ds.length}일</b>이에요.${miss.length ? `<br><span class="muted small">기록이 없는 날: ${miss.map(n => n + '일차').join(', ')}</span>` : ''}</p>
+        <table class="tbl small sx-t"><tr><th class="l">쟁반</th><th>발아</th><th>뿌리</th><th>줄기</th></tr>${trays().map((t, i) => { const v = lv[t.id] || {}; return `<tr><td class="l"><i class="dot" style="background:${tcol(i)}"></i>${t.id} <span class="muted">${esc(t.cond || '')}</span></td><td>${v.germ != null ? `${v.germ}/${v.seeds ?? t.seeds}` : '–'}</td><td>${v.root != null ? v.root + 'mm' : '–'}</td><td>${v.shoot != null ? v.shoot + 'mm' : '–'}</td></tr>`; }).join('')}</table>
+        <div class="muted small">마지막 관찰 날의 값이에요. 사진 ${PHOTOS.filter(p => p.cond_id !== 'P').length}장${PHOTOS.some(p => p.cond_id === 'P') ? ` · 화분 사진 ${PHOTOS.filter(p => p.cond_id === 'P').length}장` : ''}</div>`
+      : `<p class="sx-p muted">아직 관찰 기록이 없어요. ${done('design') ? '<a href="#journal">관찰 일지</a>에서 첫 기록을 남겨 보세요.' : '<a href="#design">탐구 설계</a>를 먼저 마쳐 주세요.'}</p>`}</div></div>`;
+}
 VIEWS.home = function () {
   const nx = nextTodo(), ds = dayList(), today = todayKST(), cur = curStep(), G = D.design;
   const ex = EXPS.find(e => e[0] === G.exp);
@@ -224,6 +255,7 @@ VIEWS.home = function () {
   </section>
   ${done('design') ? `<a class="today-card" href="#journal?d=${today}"><div><div class="muted small">${fmtDate(today)} · ${dayNo(today)}일차</div><b>${DAYS[today] ? '오늘 관찰 일지 이어 쓰기' : '오늘 관찰 일지 쓰기'}</b></div>
     <div class="tc-trays">${trays().map((t, i) => { const v = (DAYS[today]?.trays || {})[t.id] || {}; return `<span><i style="background:${tcol(i)}"></i>쟁반${t.id} ${v.germ != null ? `${v.germ}/${v.seeds ?? t.seeds}` : '–'}</span>`; }).join('')}</div><span class="go">→</span></a>` : ''}
+  ${statusHTML()}
   <div class="steps3">${STEPS.map(([n, t, w]) => { const items = stepItems(n), k = items.filter(r => !['guide', 'theory'].includes(r)), dn = k.filter(done).length;
     return `<div class="step3 ${n === cur ? 'now' : ''} ${stepDone(n) ? 'done' : ''}"><div class="s3h"><span class="s3n">${n}</span><div><div class="muted small">${w}</div><b>${esc(t)}</b></div><span class="s3p">${stepDone(n) ? '완료' : `${dn}/${k.length}`}</span></div>
       <ul>${items.map(r => `<li class="${done(r) && !['guide', 'theory'].includes(r) ? 'ok' : ''} ${r === nx ? 'cur' : ''}"><a href="#${r}">${esc(TITLE[r])}</a></li>`).join('')}</ul></div>`; }).join('')}</div>
