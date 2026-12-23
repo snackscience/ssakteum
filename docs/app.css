@@ -598,3 +598,13 @@ ul.cauls,ol.safe{margin:0;padding-left:20px;line-height:1.85;font-size:14px}
 
 .ri .ico{position:relative}.ri .lk{display:none;position:absolute;right:-6px;top:-6px;font-style:normal;font-size:11px;background:#fff;border-radius:50%;width:18px;height:18px;line-height:18px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .ri.locked .lk{display:block}.ri.locked .ico{opacity:.55}
+
+.pcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:12px}
+.pcard{border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--soft);display:flex;flex-direction:column;gap:8px}
+.pcard.used{border-color:#93c5fd;background:#f3f8ff}
+.pc-h{display:flex;gap:10px;align-items:center}.pc-n{width:28px;height:28px;border-radius:9px;background:var(--pri);color:#fff;display:grid;place-items:center;font-weight:800;flex:none}
+.pc-q{margin:0;font-size:13px;color:var(--ink2);line-height:1.6;flex:1}.pc-used{color:var(--pri);font-weight:700}
+.finds{display:grid;gap:12px;margin-top:10px}.find{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:#fff}
+.find .fh{display:flex;gap:10px;align-items:center;margin-bottom:6px}.find .fn{width:28px;height:28px;border-radius:9px;background:var(--pri2);color:#fff;display:grid;place-items:center;font-weight:800;flex:none}
+.find p{margin:4px 0 0;font-size:14px;line-height:1.7}.find .ev{font-size:12.5px;color:var(--muted)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:10px}.kpi{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--soft)}.kpi b{display:block;font-size:22px;color:var(--pri2)}.kpi span{font-size:12.5px;color:var(--ink2)}

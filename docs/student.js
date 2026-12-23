@@ -496,11 +496,13 @@ VIEWS.stats = function () {
   const A = seedAnalysis(trays(), dayList().map(d => ({ n: dayNo(d), t: DAYS[d].trays || {} })));
   V().innerHTML = `${head('08', '통계 분석', '우리가 본 차이가 정말 조건 때문일까요, 아니면 우연일까요? 통계로 확인해 봐요.')}
   ${wrote ? `<div class="sec"><div class="tip" style="margin-top:0">p가 0.05보다 작으면 <b>우연으로 보기 어려운 차이</b>라고 해요. 숫자는 ‘자세히 보기’를 누르면 볼 수 있어요.</div>${statsHTML(A)}</div>
-    <div class="sec"><h3>AI와 함께 통계 결과 해석하기</h3>
-      <div class="aisteps"><div><span>1</span><b>프롬프트 복사</b><p>우리 데이터와 통계 결과가 담긴 질문이 복사돼요.</p></div><div><span>2</span><b>AI에 붙여 넣기</b><p>학교에서 쓰는 AI 채팅 창에 붙여 넣고 보내요.</p></div><div><span>3</span><b>골라내고 제출</b><p>AI 답에서 필요한 내용과 필요 없는 내용을 나누고, 대화 링크를 붙여 넣어요.</p></div></div>
-      <div class="row" style="margin-top:12px"><button class="btn pri" id="copyQ">프롬프트 복사하기</button><button class="btn" id="showQ">프롬프트 보기</button></div>
-      <pre class="sumtxt" id="qText" hidden>${esc(statsPrompt(A))}</pre>
-      <label class="f">AI 답에서 우리에게 필요한 내용</label>${tx('an.aiUse', '예: 로그순위 검정은 씨앗이 싹 트는 날을 비교한다는 설명. 쟁반이 하나씩이라 반복 실험이 필요하다는 점.', 4)}
+    <div class="sec"><h3>AI와 함께 통계의 의미 찾기</h3>
+      <div class="muted small">통계 결과만으로는 뜻을 알기 어려워요. 아래 질문 중 궁금한 것을 골라 <b>복사</b>해서 AI에 붙여 넣어 보세요. 우리 데이터와 통계 결과가 질문 뒤에 자동으로 붙어요. 여러 개를 이어서 물어봐도 좋아요.</div>
+      <div class="pcards">${PROMPTS.map(([id, t, sub, q], i) => `<div class="pcard ${(D.an.aiUsed || []).includes(id) ? 'used' : ''}"><div class="pc-h"><span class="pc-n">${i + 1}</span><div><b>${t}</b><div class="muted small">${sub}</div></div></div>
+        <p class="pc-q">${esc(q)}</p><div class="row"><button class="btn sm pri" data-cp="${id}">복사하기</button><span class="pc-used small">${(D.an.aiUsed || []).includes(id) ? '✓ 복사함' : ''}</span></div></div>`).join('')}</div>
+      <details style="margin-top:10px"><summary class="small" style="cursor:pointer;color:var(--pri);font-weight:700">질문 뒤에 붙는 우리 데이터 보기</summary><pre class="sumtxt">${esc(statsPrompt(A))}</pre></details>
+      <h3 style="margin-top:22px">AI 답 정리하고 제출하기</h3>
+      <label class="f">AI 답에서 우리에게 필요한 내용</label>${tx('an.aiUse', '예: p값은 “차이가 우연히 생겼을 가능성”이라는 설명. 물에 잠기면 산소가 부족해 호흡을 못 한다는 힌트.', 4)}
       <label class="f">필요하지 않은 내용과 그 까닭</label>${tx('an.aiDrop', '예: 씨앗을 100개로 늘리라는 말은 쟁반 크기 때문에 할 수 없어서 뺐다. 우리 실험에 없는 온도 이야기는 관계가 없어서 뺐다.', 4)}
       <label class="f">AI 대화 내용 링크</label><input class="in" data-k="an.aiLink" type="url" placeholder="https://… (AI 대화의 ‘공유’ 버튼으로 만든 링크)" value="${esc(D.an.aiLink || '')}">
       <div class="muted small" id="linkMsg" style="margin-top:4px"></div>
@@ -511,20 +513,33 @@ VIEWS.stats = function () {
   if (!wrote) return;
   const chk = () => { const v = (D.an.aiLink || '').trim(); $('#linkMsg').textContent = !v ? '' : /^https?:\/\/\S+$/.test(v) ? '링크가 저장됐어요.' : 'https:// 로 시작하는 링크를 붙여 넣어 주세요.'; };
   chk(); $('[data-k="an.aiLink"]').addEventListener('input', chk);
-  $('#copyQ').onclick = async () => { const t = statsPrompt(A); try { await navigator.clipboard.writeText(t); toast('복사했어요. AI 채팅 창에 붙여 넣어요.'); } catch (e) { $('#qText').hidden = false; toast('자동 복사가 안 돼요. 아래 글을 직접 선택해서 복사해요.'); } };
-  $('#showQ').onclick = () => { $('#qText').hidden = !$('#qText').hidden; };
+  $$('[data-cp]').forEach(b => b.onclick = async () => {
+    const P = PROMPTS.find(x => x[0] === b.dataset.cp), t = P[3] + '\n\n' + statsPrompt(A);
+    let ok = true; try { await navigator.clipboard.writeText(t); } catch (e) { ok = false; }
+    if (!ok) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove(); }
+    toast(ok ? '복사했어요. AI 채팅 창에 붙여 넣어요.' : '자동 복사가 안 돼요. 아래 ‘우리 데이터 보기’에서 직접 복사해요.');
+    const u = (D.an.aiUsed ||= []); if (!u.includes(P[0])) { u.push(P[0]); dirty(); }
+    const c = b.closest('.pcard'); c.classList.add('used'); $('.pc-used', c).textContent = '✓ 복사함';
+  });
 };
 
 /* 통계 분석용 AI 프롬프트 */
+const PROMPTS = [
+  ['mean', 'p값이 무슨 뜻일까?', '통계 결과의 뜻을 우리 실험으로 이해하기',
+   '저는 중학생이고 무씨 발아 탐구를 했어요. 아래 통계 결과에서 p값이 무슨 뜻인지, 우리 실험 결과를 예로 들어 쉽게 설명해 주세요. 어려운 공식은 빼고, 이해를 돕는 비유를 하나 들어 주세요. "우연으로 보기 어려운 차이"와 "우연일 수도 있는 차이"가 우리 쟁반에서는 각각 어떤 것인지도 짚어 주세요.'],
+  ['compare', '세 결과가 왜 다를까?', '발아율, 발아 속도, 뿌리 길이 결과를 비교하기',
+   '저는 중학생이고 무씨 발아 탐구를 했어요. 아래 결과에서 발아율, 발아 속도, 뿌리 길이 검정 결과를 서로 비교해 주세요. 어떤 것은 차이가 뚜렷하고 어떤 것은 아니라면, 그것이 무씨에게 어떤 일이 일어났다는 뜻인지 생각해 볼 수 있게 질문 2~3개로 안내해 주세요.'],
+  ['why', '과학적 까닭 찾기', '차이가 생긴 까닭을 과학 원리와 연결하기',
+   '저는 중학생이고 무씨 발아 탐구를 했어요. 아래에서 통계로 차이가 확인된 결과가 왜 생겼는지, 씨앗의 물 흡수, 산소와 호흡, 떡잎의 양분, 빛 같은 과학 원리와 연결해서 생각할 수 있게 힌트를 주세요. 정답을 바로 말하지 말고, 우리가 스스로 설명할 수 있게 단계별로 도와주세요.'],
+  ['check', '우리 결론 점검하기', '결론이 데이터와 통계로 뒷받침되는지 확인하기',
+   '저는 중학생이고 무씨 발아 탐구를 했어요. 아래 우리 모둠의 결론이 데이터와 통계 결과로 뒷받침되는지 확인해 주세요. 통계로 확인되지 않았는데 단정한 부분, 빠진 근거가 있으면 알려 주세요. 결론을 대신 써 주지 말고 고칠 점만 질문으로 알려 주세요.'],
+  ['next', '한계와 다음 실험', '결과를 더 믿을 수 있게 만드는 방법 찾기',
+   '저는 중학생이고 무씨 발아 탐구를 했어요. 아래 실험과 통계 결과를 보고, 이 실험의 한계 2가지와 결과를 더 믿을 수 있게 만드는 다음 실험 방법을 중학교 과학실에서 할 수 있는 수준으로 제안해 주세요.'],
+];
 function statsPrompt(A) {
   const G = D.design, ex = EXPS.find(e => e[0] === G.exp), ds = dayList(), T = A.trays || [];
   const p = v => v == null ? '-' : v < .001 ? 'p < 0.001' : 'p = ' + v.toFixed(3);
   return [
-    '저는 중학생이고, 무씨 발아 탐구를 했어요. 아래 데이터와 통계 결과를 보고 중학생 눈높이로 도와주세요.',
-    '1) 각 통계 결과가 무슨 뜻인지 쉬운 말로 설명해 주세요.',
-    '2) 우리 모둠의 결론이 데이터와 통계로 뒷받침되는지 확인해 주세요. 지나친 주장이 있으면 알려 주세요.',
-    '3) 이 실험의 한계와 더 확인해 볼 점을 2가지만 알려 주세요.',
-    '답을 대신 써 주지 말고, 우리가 스스로 고칠 수 있게 설명해 주세요.', '',
     `[탐구 질문] 환경 조건에 따라 무씨의 발아와 생장은 어떻게 달라질까?`,
     `[실험] ${ex ? `실험${ex[0]} ${ex[1]}` : '-'} / 주제: ${G.topic || '-'}`,
     `[가설] ${G.hypoIf || '(조작 변인)'}이면, ${G.hypoThen || '(종속 변인)'} 것이다.`,

@@ -306,7 +306,10 @@ const ST = (() => {
     const d1 = k - 1, d2 = N - k; if (d2 < 1 || !ssw) return { F: 0, d1, d2, p: 1, eta: 0 };
     const F = (ssb / d1) / (ssw / d2); return { F, d1, d2, p: fP(F, d1, d2), eta: ssb / (ssb + ssw) };
   }
-  return { fisher, chi, logrank, welch, anova, mean, vari, chiP };
+  function corr(x, y) { const n = x.length; if (n < 3) return null; const mx = mean(x), my = mean(y); let sxy = 0, sx = 0, sy = 0;
+    for (let i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - my); sx += (x[i] - mx) ** 2; sy += (y[i] - my) ** 2; }
+    if (!sx || !sy) return null; const r = sxy / Math.sqrt(sx * sy), t = r * Math.sqrt((n - 2) / Math.max(1e-12, 1 - r * r)); return { r, n, p: tP(Math.abs(t), n - 2) }; }
+  return { fisher, chi, logrank, welch, anova, mean, vari, chiP, corr };
 })();
 
 /* 무씨 발아 데이터 분석
