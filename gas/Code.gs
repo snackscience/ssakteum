@@ -427,6 +427,7 @@ function saveReport_(gid, b) {
     var r = rows_('reports').filter(function (x) { return Number(x.group_id) === gid; })[0];
     if (r && r.submitted_at) fail_(409, '제출한 보고서는 고칠 수 없어요. 선생님께 말씀드려 주세요.');
     var data = {}, src = b.data || {};
+    if (!b.patch) fail_(409, '화면이 예전 버전이에요. 창을 닫았다가 다시 열거나 새로고침(Ctrl+Shift+R)해 주세요. 그래야 모둠원 기록이 지워지지 않아요.');
     if (b.patch && typeof b.patch === 'object') {
       // 바뀐 칸만 받아서 기존 내용과 합쳐요 (여러 기기에서 동시에 써도 서로 지우지 않게)
       if (r) { try { data = JSON.parse(String(r.data || '') + String(r.data2 || '') + String(r.data3 || '') || '{}') || {}; } catch (e) { data = {}; } }
