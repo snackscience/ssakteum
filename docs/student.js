@@ -26,7 +26,7 @@ const TRAY_IDS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const PAGES = [
   ['home', '처음 화면', 0],
   ['guide', '활동 안내', 1], ['team', '팀 구성 및 역할', 1], ['theory', '이론적 배경', 1], ['design', '탐구 설계', 1],
-  ['journal', '관찰 일지', 2], ['table', '누적 관찰 기록표', 2], ['analysis', '탐구 데이터 분석', 2], ['stats', '통계 분석', 2], ['aifb', 'AI 피드백', 2],
+  ['journal', '관찰 일지', 2], ['table', '누적 관찰 기록표', 2], ['analysis', '탐구 데이터 분석', 2], ['stats', '통계 분석', 2],
   ['grow', '화분 옮기기 · 성장 기록', 3],
 ];
 const STEPS = [
@@ -133,7 +133,7 @@ function done(r) {
     team: filled(T.no) && T.members.some(m => filled(m.name)),
     design: !!G.exp && filled(G.manip) && filled(G.dep) && filled(G.hypoIf) && trays().length >= 2 && trays().every(t => filled(t.cond)),
     journal: dayList().length >= 1, table: dayList().length >= 3,
-    analysis: filled(D.an.rate) && filled(D.an.concl), stats: filled(D.an.stat), aifb: D.ai.rounds.some(x => filled(x.fb)),
+    analysis: filled(D.an.rate) && filled(D.an.concl), stats: filled(D.an.stat) && filled(D.an.aiLink),
     grow: D.grow.logs.length > 0,
   })[r] || false;
 }
@@ -496,54 +496,49 @@ VIEWS.stats = function () {
   const A = seedAnalysis(trays(), dayList().map(d => ({ n: dayNo(d), t: DAYS[d].trays || {} })));
   V().innerHTML = `${head('08', '통계 분석', '우리가 본 차이가 정말 조건 때문일까요, 아니면 우연일까요? 통계로 확인해 봐요.')}
   ${wrote ? `<div class="sec"><div class="tip" style="margin-top:0">p가 0.05보다 작으면 <b>우연으로 보기 어려운 차이</b>라고 해요. 숫자는 ‘자세히 보기’를 누르면 볼 수 있어요.</div>${statsHTML(A)}</div>
+    <div class="sec"><h3>AI와 함께 통계 결과 해석하기</h3>
+      <div class="aisteps"><div><span>1</span><b>프롬프트 복사</b><p>우리 데이터와 통계 결과가 담긴 질문이 복사돼요.</p></div><div><span>2</span><b>AI에 붙여 넣기</b><p>학교에서 쓰는 AI 채팅 창에 붙여 넣고 보내요.</p></div><div><span>3</span><b>골라내고 제출</b><p>AI 답에서 필요한 내용과 필요 없는 내용을 나누고, 대화 링크를 붙여 넣어요.</p></div></div>
+      <div class="row" style="margin-top:12px"><button class="btn pri" id="copyQ">프롬프트 복사하기</button><button class="btn" id="showQ">프롬프트 보기</button></div>
+      <pre class="sumtxt" id="qText" hidden>${esc(statsPrompt(A))}</pre>
+      <label class="f">AI 답에서 우리에게 필요한 내용</label>${tx('an.aiUse', '예: 로그순위 검정은 씨앗이 싹 트는 날을 비교한다는 설명. 쟁반이 하나씩이라 반복 실험이 필요하다는 점.', 4)}
+      <label class="f">필요하지 않은 내용과 그 까닭</label>${tx('an.aiDrop', '예: 씨앗을 100개로 늘리라는 말은 쟁반 크기 때문에 할 수 없어서 뺐다. 우리 실험에 없는 온도 이야기는 관계가 없어서 뺐다.', 4)}
+      <label class="f">AI 대화 내용 링크</label><input class="in" data-k="an.aiLink" type="url" placeholder="https://… (AI 대화의 ‘공유’ 버튼으로 만든 링크)" value="${esc(D.an.aiLink || '')}">
+      <div class="muted small" id="linkMsg" style="margin-top:4px"></div>
+      <div class="tip">AI의 말이 언제나 맞지는 않아요. 우리 데이터와 교과서로 확인하고, 쓸지 말지는 모둠이 정해요.</div></div>
     <div class="sec"><h3>통계 결과를 보고 결론을 다시 생각해 봐요</h3>${tx('an.stat', '예: 발아율 차이는 우연일 수도 있지만, 발아 속도와 뿌리 길이 차이는 우연으로 보기 어려웠다. 그래서 물의 양은 싹이 트는지보다 얼마나 빨리, 잘 자라는지에 더 큰 영향을 준다고 결론 내렸다.', 5)}</div>`
   : `<div class="lockcard"><b>탐구 데이터 분석의 분석 쓰기 네 칸을 모두 채우면 열려요</b><p class="muted small">발아율, 평균 뿌리 길이, 일평균 생장 속도, 결론을 먼저 우리 말로 써 보세요. 그다음 통계로 우리 결론이 맞는지 확인해요.</p><a class="btn pri" href="#analysis">분석 쓰러 가기</a></div>`}`;
   bind();
+  if (!wrote) return;
+  const chk = () => { const v = (D.an.aiLink || '').trim(); $('#linkMsg').textContent = !v ? '' : /^https?:\/\/\S+$/.test(v) ? '링크가 저장됐어요.' : 'https:// 로 시작하는 링크를 붙여 넣어 주세요.'; };
+  chk(); $('[data-k="an.aiLink"]').addEventListener('input', chk);
+  $('#copyQ').onclick = async () => { const t = statsPrompt(A); try { await navigator.clipboard.writeText(t); toast('복사했어요. AI 채팅 창에 붙여 넣어요.'); } catch (e) { $('#qText').hidden = false; toast('자동 복사가 안 돼요. 아래 글을 직접 선택해서 복사해요.'); } };
+  $('#showQ').onclick = () => { $('#qText').hidden = !$('#qText').hidden; };
 };
 
-/* =====================================================================
-   AI 피드백 (일반 AI에 붙여 넣어 받기)
-   ===================================================================== */
-function inquiryText() {
-  const G = D.design, ex = EXPS.find(e => e[0] === G.exp), ds = dayList();
-  const lines = [
-    '저는 중학생이고, 무씨 발아 탐구를 하고 있어요. 아래 탐구 내용을 읽고 중학생 눈높이로 피드백해 주세요.',
-    '잘한 점 2가지, 보완할 점 3가지를 알려 주고, 답을 대신 써 주지 말고 스스로 고칠 수 있게 질문으로 안내해 주세요.', '',
+/* 통계 분석용 AI 프롬프트 */
+function statsPrompt(A) {
+  const G = D.design, ex = EXPS.find(e => e[0] === G.exp), ds = dayList(), T = A.trays || [];
+  const p = v => v == null ? '-' : v < .001 ? 'p < 0.001' : 'p = ' + v.toFixed(3);
+  return [
+    '저는 중학생이고, 무씨 발아 탐구를 했어요. 아래 데이터와 통계 결과를 보고 중학생 눈높이로 도와주세요.',
+    '1) 각 통계 결과가 무슨 뜻인지 쉬운 말로 설명해 주세요.',
+    '2) 우리 모둠의 결론이 데이터와 통계로 뒷받침되는지 확인해 주세요. 지나친 주장이 있으면 알려 주세요.',
+    '3) 이 실험의 한계와 더 확인해 볼 점을 2가지만 알려 주세요.',
+    '답을 대신 써 주지 말고, 우리가 스스로 고칠 수 있게 설명해 주세요.', '',
     `[탐구 질문] 환경 조건에 따라 무씨의 발아와 생장은 어떻게 달라질까?`,
-    `[실험] ${ex ? `실험${ex[0]} ${ex[1]}` : '(선택 안 함)'} / 주제: ${G.topic || '-'}`,
-    `[문제 인식] ${G.problem || '-'}`,
-    `[변인] 통제: ${G.ctrl.filter(filled).join(', ') || '-'} / 조작: ${G.manip || '-'} / 종속: ${G.dep || '-'}`,
+    `[실험] ${ex ? `실험${ex[0]} ${ex[1]}` : '-'} / 주제: ${G.topic || '-'}`,
     `[가설] ${G.hypoIf || '(조작 변인)'}이면, ${G.hypoThen || '(종속 변인)'} 것이다.`,
-    `[쟁반 조건] ${trays().map(t => `쟁반${t.id} ${t.cond || '-'} (씨앗 ${t.seeds ?? '-'}개)`).join(' / ')}`,
-    `[실험 과정] ${G.steps.filter(filled).map((s, i) => `${i + 1}) ${s}`).join(' ')}`, '',
-    '[누적 관찰 기록]',
-    ...ds.map(d => `${dayNo(d)}일차: ` + trays().map(t => { const v = (DAYS[d].trays || {})[t.id] || {}; return `쟁반${t.id} 발아 ${v.germ ?? '-'}/${v.seeds ?? t.seeds}개, 뿌리 ${v.root ?? '-'}mm`; }).join(' | ')),
-    '', '[분석]',
-    ...trays().map(t => { const s = trayStats(t.id); return `쟁반${t.id}: 발아율 ${fx(s.rate, 1)}%, 평균 뿌리 길이 ${fx(s.root, 1)}mm, 일평균 생장 속도 ${s.speed == null ? '-' : fx(s.speed, 2) + 'mm/일'}`; }),
-    `발아율 해석: ${D.an.rate || '-'}`, `뿌리 길이 해석: ${D.an.root || '-'}`, `생장 속도 해석: ${D.an.speed || '-'}`, `결론: ${D.an.concl || '-'}`, `통계 결과 해석: ${D.an.stat || '-'}`,
-  ];
-  const notes = ds.map(d => DAYS[d].note).filter(filled);
-  if (notes.length) lines.push('', '[탐구 노트]', ...ds.filter(d => filled(DAYS[d].note)).map(d => `${dayNo(d)}일차: ${DAYS[d].note}`));
-  return lines.join('\n');
+    `[쟁반 조건] ${trays().map(t => `쟁반${t.id} ${t.cond || '-'} (씨앗 ${t.seeds ?? '-'}개)`).join(' / ')}`, '',
+    '[일차별 기록] (누적 발아 수 / 평균 뿌리 길이 mm)',
+    ...ds.map(d => `${dayNo(d)}일차: ` + trays().map(t => { const v = (DAYS[d].trays || {})[t.id] || {}; return `쟁반${t.id} ${v.germ ?? '-'}/${v.seeds ?? t.seeds}개, ${v.root ?? '-'}mm`; }).join(' | ')), '',
+    '[요약]', ...T.map(t => `쟁반${t.id}: 최종 발아율 ${t.rate == null ? '-' : t.rate.toFixed(1)}%, 절반 발아 ${t.t50 ? t.t50 + '일차' : '-'}, 평균 발아 일수 ${t.mgt == null ? '-' : t.mgt.toFixed(1)}일, 마지막 뿌리 길이(씨앗 ${t.roots.length}개) ${t.roots.length ? t.roots.join(', ') + 'mm' : '-'}`), '',
+    '[통계 결과]',
+    `발아율 차이: ${T.length > 2 ? '카이제곱 검정' : '피셔 정확 검정'} ${p(A.germ?.p)}` + (A.germ?.pairs?.length > 1 ? ' (쌍별 피셔: ' + A.germ.pairs.map(x => `${x.a}-${x.b} ${p(x.p)}`).join(', ') + ')' : ''),
+    `발아 속도 차이: 로그순위 검정 ${p(A.speed?.p)}` + (A.speed?.pairs?.length > 1 ? ' (쌍별: ' + A.speed.pairs.map(x => `${x.a}-${x.b} ${p(x.p)}`).join(', ') + ')' : ''),
+    `뿌리 길이 차이: ${A.root ? (A.root.all ? `일원분산분석 ${p(A.root.p)}` : `t검정 ${p(A.root.p)}, 효과 크기 d = ${A.root.pairs[0].d.toFixed(2)}`) + (A.root.pairs.length > 1 ? ' (쌍별 t검정: ' + A.root.pairs.map(x => `${x.a}-${x.b} ${p(x.p)}`).join(', ') + ')' : '') : '-'}`, '',
+    '[우리 모둠의 분석]', `발아율: ${D.an.rate || '-'}`, `뿌리 길이: ${D.an.root || '-'}`, `생장 속도: ${D.an.speed || '-'}`, `결론: ${D.an.concl || '-'}`,
+  ].join('\n');
 }
-VIEWS.aifb = function () {
-  const R = D.ai.rounds;
-  V().innerHTML = `${head('AI', 'AI 피드백', '우리 탐구 내용을 복사해서 학교에서 쓰는 AI에 붙여 넣고, 받은 피드백을 여기에 정리해요.')}
-  <div class="sec"><div class="aisteps"><div><span>1</span><b>탐구 내용 복사</b><p>아래 버튼을 누르면 설계·기록·분석이 한 번에 복사돼요.</p></div><div><span>2</span><b>AI에 붙여 넣기</b><p>학교에서 쓰는 AI 채팅 창에 붙여 넣고 보내요.</p></div><div><span>3</span><b>피드백 정리</b><p>받은 피드백과 고칠 점을 아래에 적어요.</p></div></div>
-    <div class="row" style="margin-top:12px"><button class="btn pri" id="copyQ">탐구 내용 복사하기</button><button class="btn" id="showQ">복사할 내용 보기</button></div>
-    <pre class="sumtxt" id="qText" hidden>${esc(inquiryText())}</pre>
-    <div class="tip">AI의 말이 언제나 맞지는 않아요. 우리 데이터와 교과서로 확인하고, 고칠지 말지는 모둠이 정해요.</div></div>
-  ${R.map((r, i) => `<div class="sec"><div class="row"><h3 style="margin:0">${i + 1}차 피드백</h3><span style="flex:1"></span><input class="in" type="date" data-k="ai.rounds.${i}.date" value="${esc(r.date || '')}" style="max-width:170px"><button class="btn sm" data-delr="${i}">지우기</button></div>
-    <label class="f">AI에게 받은 피드백 (붙여 넣기)</label>${tx(`ai.rounds.${i}.fb`, 'AI의 답을 그대로 붙여 넣어요.', 6)}
-    <label class="f">우리가 고칠 점 · 고친 결과</label>${tx(`ai.rounds.${i}.change`, '예: 통제 변인에 ‘관찰 시각’을 추가했다. 결론에 발아율 숫자를 넣었다.', 3)}
-    <label class="f">받아들이지 않은 피드백과 그 까닭</label>${tx(`ai.rounds.${i}.reject`, '예: 쟁반을 더 늘리라고 했지만 공간이 부족해서 하지 않았다.', 2)}</div>`).join('')}
-  <button class="btn" id="addR">+ ${R.length + 1}차 피드백 추가</button>`;
-  bind();
-  $('#copyQ').onclick = async () => { const t = inquiryText(); try { await navigator.clipboard.writeText(t); toast('복사했어요. AI 채팅 창에 붙여 넣어요.'); } catch (e) { $('#qText').hidden = false; toast('자동 복사가 안 돼요. 아래 글을 직접 선택해서 복사해요.'); } };
-  $('#showQ').onclick = () => { $('#qText').hidden = !$('#qText').hidden; };
-  $('#addR').onclick = () => { R.push({ date: todayKST(), fb: '', change: '', reject: '' }); dirty(); VIEWS.aifb(); };
-  $$('[data-delr]').forEach(b => b.onclick = () => { if (!confirm('이 피드백 기록을 지울까요?')) return; R.splice(+b.dataset.delr, 1); dirty(); VIEWS.aifb(); });
-};
 
 /* =====================================================================
    화분 옮기기 · 성장 기록
