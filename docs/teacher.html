@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>교사 · 싹틔움 무씨 발아 관찰하기</title>
-<link rel="stylesheet" href="app.css?v=19">
+<link rel="stylesheet" href="app.css?v=20">
 <style>
   .slips{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
   .slip{border:1.5px dashed #a3abc0;border-radius:12px;padding:14px;display:grid;grid-template-columns:1fr 110px;gap:10px;background:#fff;break-inside:avoid}
@@ -34,9 +34,9 @@
   <div id="view"></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-<script src="config.js?v=19"></script>
-<script src="common.js?v=19"></script>
-<script src="sample.js?v=19"></script>
+<script src="config.js?v=20"></script>
+<script src="common.js?v=20"></script>
+<script src="sample.js?v=20"></script>
 <script>
 const BASE = location.origin + location.pathname.replace(/[^/]*$/, '');
 let OV, REPS = null;
@@ -167,7 +167,7 @@ async function sheetView() {
 }
 
 /* ---------- 전체 데이터 ---------- */
-let allM = 'rate', allK = 'line';
+let allM = 'rate', allK = 'line', TG = { g: '', t: 'A', m: 'rate', k: 'line' };
 async function allView() {
   const rid = RID, rs = await reps(); if (rid !== RID) return;
   const gs = rs.map(g => ({ g, o: parse(g) })).filter(x => x.o.trays.length);
@@ -185,6 +185,7 @@ async function allView() {
     <div class="ctog" id="ak"><button data-k="bar" class="${allK === 'bar' ? 'on' : ''}">막대</button><button data-k="line" class="${allK === 'line' ? 'on' : ''}">꺾은선</button></div></div>
     <div class="chart-big" style="margin-top:12px">${(allK === 'bar' ? groupBarChart : lineChart)({ xs: gs.map(x => x.g.nickname), series: ids.map((id, i) => ({ name: '쟁반' + id, color: TCOL[i], ys: gs.map(x => { const t = trayOf(x, id); return t ? M[3](t, x.o) : null; }) })), yLabel: M[1], fine: M[2], height: 380 })}</div>
     <div class="muted small">모둠마다 쟁반별 ${M[0]}를 비교해요.${['root', 'shoot'].includes(allM) ? ' 가는 눈금 한 칸이 0.1cm예요.' : ''}</div></div>
+  <div class="card" id="tgCard">${trendCard(gs)}</div>
   ${Object.entries(byExp).sort((a, b) => a[0] - b[0]).map(([e, xs]) => `<div class="card"><h3 style="margin-top:0">${+e ? `실험${e} ${esc(EXPN[e])}` : '실험 선택 전'} <span class="muted small">${xs.length}모둠</span></h3>
     <div class="tbl-wrap"><table class="tbl"><tr><th class="l">모둠</th><th class="l">쟁반 · 조건</th><th>발아율</th><th>절반 발아일</th><th>평균 발아 일수</th><th>뿌리 길이</th><th>줄기 길이</th><th>발아율 검정</th><th>발아 속도 검정</th><th>뿌리 길이 검정</th><th>줄기 길이 검정</th></tr>
     ${xs.map(x => x.o.A.trays.map((t, i) => { const st = x.o.stat(t.id); return `<tr>${i === 0 ? `<td class="l" rowspan="${x.o.trays.length}"><a href="#sheet?g=${x.g.id}"><b>${esc(x.g.nickname)}</b></a><div class="muted small">${x.o.dl.length}일 관찰</div></td>` : ''}
@@ -199,6 +200,8 @@ async function allView() {
     <div class="finds">${R.finds.map((f, i) => `<div class="find"><div class="fh"><span class="fn">${i + 1}</span><b>${f.t}</b></div><p>${f.p}</p>${f.ev ? `<div class="ev">근거: ${f.ev}</div>` : ''}</div>`).join('')}</div></div>`);
   $('#cpFind').onclick = () => copyText(R.text, '요약 글을 복사했어요.');
   $('#cpAi').onclick = () => copyText('나는 중학교 과학 수석교사이고, 학생들이 무씨 발아 탐구(쟁반별 환경 조건 비교, 매일 관찰, 통계 검정, AI 활용 해석)를 한 결과로 교원 연구대회 보고서를 쓰려고 해. 아래 자동 분석 결과를 바탕으로 ① 연구 결과 요약 ② 교육적 시사점 3가지 ③ 한계와 후속 연구를 보고서 문체로 정리해 줘. 숫자는 아래 자료에 있는 것만 쓰고, 없는 내용은 지어내지 마.\n\n' + R.text, 'AI용 프롬프트를 복사했어요.');
+  const bindTG = () => { $$('#tgCard [data-tg]').forEach(el => el.onclick = el.onchange = e => { if (el.tagName === 'SELECT' && e.type === 'click') return; const [k, v] = el.dataset.tg.split(':'); TG[k] = el.tagName === 'SELECT' ? el.value : v; $('#tgCard').innerHTML = trendCard(gs); bindTG(); }); };
+  bindTG();
   $$('#am button').forEach(b => b.onclick = () => { allM = b.dataset.m; allView(); });
   $$('#ak button').forEach(b => b.onclick = () => { allK = b.dataset.k; allView(); });
   const dl = (name, rows) => { const blob = new Blob(['\ufeff' + rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n')], { type: 'text/csv' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); };
@@ -212,6 +215,31 @@ async function allView() {
 }
 
 function copyText(t, msg) { const done = ok => toast(ok ? msg : '복사가 안 됐어요.'); if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => done(true), () => { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); done(document.execCommand('copy')); a.remove(); }); }
+/* 일차별 그래프: 모둠·쟁반 골라 보기 */
+function trendCard(gs) {
+  const MET = { rate: ['발아율', '%', 0, (o, d, id) => o.rate(d, id)], germ: ['누적 발아 수', '개', 0, (o, d, id) => ((o.days[d].trays || {})[id] || {}).germ ?? null],
+    root: ['평균 뿌리 길이', 'cm', 0.1, (o, d, id) => { const v = ((o.days[d].trays || {})[id] || {}).root; return v == null ? null : v / 10; }],
+    shoot: ['평균 줄기 길이', 'cm', 0.1, (o, d, id) => { const v = ((o.days[d].trays || {})[id] || {}).shoot; return v == null ? null : v / 10; }] };
+  const M = MET[TG.m], ids = [...new Set(gs.flatMap(x => x.o.trays.map(t => t.id)))].sort();
+  const G = gs.filter(x => !TG.g || String(x.g.id) === TG.g), T = TG.t ? [TG.t] : ids;
+  const nums = [...new Set(G.flatMap(x => x.o.dl.map(d => x.o.no(d))))].sort((a, b) => a - b);
+  const xs = nums.map(n => n + '일차');
+  const PAL = ['#2563eb', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6', '#0ea5e9', '#ec4899', '#64748b', '#84cc16', '#1e3a8a'];
+  const series = [];
+  G.forEach((x, gi) => T.forEach((id, ti) => { const tr = x.o.trays.find(t => t.id === id); if (!tr) return;
+    const ys = nums.map(n => { const d = x.o.dl.find(dd => x.o.no(dd) === n); return d ? M[3](x.o, d, id) : null; });
+    series.push({ name: G.length > 1 && T.length > 1 ? `${x.g.nickname} ${id}` : G.length > 1 ? `${x.g.nickname} (${tr.cond || ''})` : `쟁반${id} (${tr.cond || ''})`,
+      color: G.length > 1 && T.length === 1 ? PAL[gi % PAL.length] : G.length === 1 ? TCOL[ids.indexOf(id) % 6] : PAL[(gi * T.length + ti) % PAL.length], ys }); }));
+  const chip = (k, v, label) => `<button data-tg="${k}:${v}" class="${TG[k] === v ? 'on' : ''}">${label}</button>`;
+  const what = `${TG.g ? esc((gs.find(x => String(x.g.id) === TG.g) || {}).g?.nickname || '') : '모든 모둠'}의 ${TG.t ? '쟁반' + TG.t : '모든 쟁반'}`;
+  return `<div class="row"><h2 style="flex:1;margin:0">일차별 그래프 골라 보기</h2></div>
+    <div class="sub">모둠과 쟁반을 골라 일차별 변화를 비교해요. 예: 쟁반A만 → 모든 모둠의 쟁반A 비교, 1모둠만 → 그 모둠의 쟁반끼리 비교</div>
+    <div class="tg-row"><span class="tg-l">모둠</span><select class="in" data-tg="g" style="max-width:220px"><option value="">모든 모둠</option>${gs.map(x => `<option value="${x.g.id}" ${String(x.g.id) === TG.g ? 'selected' : ''}>${esc(x.g.nickname)}${x.o.design.exp ? ` · 실험${x.o.design.exp} ${esc(EXPN[x.o.design.exp])}` : ''}</option>`).join('')}</select></div>
+    <div class="tg-row"><span class="tg-l">쟁반</span><div class="ctog">${chip('t', '', '모든 쟁반')}${ids.map(id => chip('t', id, '쟁반' + id)).join('')}</div></div>
+    <div class="tg-row"><span class="tg-l">지표</span><div class="ctog">${Object.entries(MET).map(([k, v]) => chip('m', k, v[0])).join('')}</div><span style="flex:1"></span><div class="ctog">${chip('k', 'line', '꺾은선')}${chip('k', 'bar', '막대')}</div></div>
+    <div class="chart-big" style="margin-top:12px">${series.length ? (TG.k === 'bar' ? groupBarChart : lineChart)({ xs, series, yLabel: M[1], fine: M[2], height: 400 }) : '<p class="muted">고른 조건에 맞는 데이터가 없어요.</p>'}</div>
+    <div class="muted small">${what} · ${M[0]} · 가로축은 관찰한 일차만 보여 줘요${M[2] ? ' · 가는 눈금 한 칸이 0.1cm예요' : ''}${G.length > 1 && T.length > 1 ? ' · 선이 많으면 모둠이나 쟁반을 하나만 골라 보세요' : ''}</div>`;
+}
 /* 전체 데이터에서 연구대회용 의미 찾기 */
 function research(gs, ph) {
   const n = gs.length, f1 = v => fx(v, 1), pct = (a, b) => b ? Math.round(a / b * 100) : 0;
