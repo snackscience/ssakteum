@@ -427,6 +427,12 @@ function saveReport_(gid, b) {
     var r = rows_('reports').filter(function (x) { return Number(x.group_id) === gid; })[0];
     if (r && r.submitted_at) fail_(409, '제출한 보고서는 고칠 수 없어요. 선생님께 말씀드려 주세요.');
     var data = {}, src = b.data || {};
+    if (b.patch && typeof b.patch === 'object') {
+      // 바뀐 칸만 받아서 기존 내용과 합쳐요 (여러 기기에서 동시에 써도 서로 지우지 않게)
+      if (r) { try { data = JSON.parse(String(r.data || '') + String(r.data2 || '') + String(r.data3 || '') || '{}') || {}; } catch (e) { data = {}; } }
+      src = b.patch;
+      for (var pk in src) if (/^[a-z_0-9]{1,30}$/.test(pk)) { if (src[pk] === null) delete data[pk]; else data[pk] = String(src[pk]).slice(0, 20000); }
+    } else
     for (var k in src) if (/^[a-z_0-9]{1,30}$/.test(k)) data[k] = String(src[k]).slice(0, 20000);
     var js = JSON.stringify(data);
     if (js.length > 135000) fail_(413, '보고서 내용이 너무 길어요. 긴 칸을 조금 줄여 주세요.');
