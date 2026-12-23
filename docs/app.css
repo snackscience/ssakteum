@@ -703,3 +703,14 @@ ul.cauls,ol.safe{margin:0;padding-left:20px;line-height:1.85;font-size:14px}
   .topbar .btn,.topbar .sample-tg{white-space:nowrap;font-size:12.5px;padding:6px 10px}
   .tabs{overflow-x:auto;flex-wrap:nowrap;white-space:nowrap}
 }
+/* v19 — 모바일 학생 메뉴 */
+@media(max-width:860px){
+  .rail{z-index:30;background:#fff}
+  .rail-nav{gap:0;width:100%;justify-content:space-between;overflow-x:auto;scrollbar-width:none;padding:0 4px}
+  .rail-nav::-webkit-scrollbar{display:none}
+  .rail .ri{flex:1 1 0;min-width:0;font-size:10px;letter-spacing:-.03em;gap:3px;white-space:nowrap}
+  .rail .ri .ico{width:34px;height:34px;border-radius:10px}
+  .rail .ri .ico svg{width:18px;height:18px}
+  .rail .ri-sep{display:none}
+  .mega{position:fixed;left:8px;right:8px;top:62px;z-index:40;max-height:calc(100vh - 150px);border-radius:18px}
+}

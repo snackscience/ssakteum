@@ -153,7 +153,7 @@ function drawMega(route) {
     </div><div class="mega-foot"><span>${esc(ME.group.className)} · ${esc(ME.group.nickname)}${SAMPLE_MODE ? ' · <b>샘플 보기 중</b>' : ''}</span><span style="flex:1"></span>${SAMPLE_MODE && !ME._real ? '<a class="btn sm round" href="./">로그인 화면으로</a>' : '<button class="btn sm round" id="logoutBtn">로그아웃</button>'}</div>`;
   const lo = $('#logoutBtn'); if (lo) lo.onclick = async () => { sessionStorage.removeItem('ssak_sample'); if (!SAMPLE_MODE) await saveNow(); await realApi('/api/logout', { method: 'POST' }).catch(() => {}); location.href = './'; };
 }
-function toggleMega(on) { const m = $('#mega'); on = on ?? !m.classList.contains('open'); m.classList.toggle('open', on); $('#menuBtn').classList.toggle('on', on); $('#riMenu').classList.toggle('on', on); }
+function toggleMega(on) { const m = $('#mega'); on = on ?? !m.classList.contains('on'); m.classList.toggle('on', on); m.classList.toggle('open', on); $('#menuBtn').classList.toggle('on', on); $('#riMenu').classList.toggle('on', on); }
 function shell(route) {
   $$('.rail .ri[data-r]').forEach(a => a.classList.toggle('on', a.dataset.r === route));
   $('#riHome').classList.toggle('on', route === 'home');
