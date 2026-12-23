@@ -38,6 +38,7 @@ function buildSample() {
       start, trays: Object.entries(T).map(([id, t]) => ({ id, cond: t.cond, seeds: 20 })),
     }),
     an: JSON.stringify({
+      submitted: '2026-12-12T10:20',
       rate: '마지막 날 발아율은 쟁반B(물 15mL)가 95%로 가장 높았고, 쟁반A(5mL) 75%, 쟁반C(40mL) 60% 순이었다. 쟁반B는 2일차부터 다른 쟁반보다 빨리 늘었다.',
       root: '마지막 날 평균 뿌리 길이는 쟁반B 24.8mm, 쟁반A 13.9mm, 쟁반C 9.5mm였다. 쟁반C는 물에 잠겨 뿌리가 거의 자라지 않았다.',
       speed: '일평균 생장 속도는 쟁반B가 약 2.5mm/일로 가장 빨랐고, 쟁반C는 약 0.8mm/일로 가장 느렸다.',
@@ -136,7 +137,7 @@ function buildTeacherSample() {
         if ([1, 3, 4, 8].includes(k)) photos.push({ id: pid++, group_id: gi + 1, nickname: nick, date: add(n - 1), cond_id: t.id, cond_name: '쟁반' + t.id, url: traySVG(t.id, series[i], k), caption: '' }); });
       data['d_' + add(n - 1).replace(/-/g, '')] = JSON.stringify({ time: '08:40', observer: names[gi][k % 3], trays: tr, note: '' });
     });
-    if (prog >= 2) data.an = JSON.stringify({ rate: '쟁반마다 최종 발아율을 비교했다.', root: '마지막 날 평균 뿌리 길이를 비교했다.', speed: '일평균 생장 속도를 비교했다.', concl: '가설과 비교해 결론을 썼다.',
+    if (prog >= 2) data.an = JSON.stringify({ submitted: '2026-12-12T10:20', rate: '쟁반마다 최종 발아율을 비교했다.', root: '마지막 날 평균 뿌리 길이를 비교했다.', speed: '일평균 생장 속도를 비교했다.', concl: '가설과 비교해 결론을 썼다.',
       ...(prog >= 3 ? { stat: '통계 결과를 보고 결론을 다시 썼다.', aiUse: 'p값의 뜻과 발아 속도 비교 방법에 대한 설명', aiDrop: '실험 규모를 크게 늘리라는 제안은 할 수 없어서 뺐다.', aiLink: 'https://claude.ai/share/sample-' + (gi + 1), aiUsed: ['mean', 'compare', 'why', 'check', 'next'].slice(0, 2 + gi % 4) } : {}) });
     if (prog >= 3) { const logs = [[14, 32, 2], [16, 41, 2], [19, 55, 3], [22, 68, 4]].map(([d, h, lf]) => ({ date: add(d - 1), h: Math.round(h * (0.85 + rnd() * .3)), leaf: lf, memo: '' }));
       data.grow = JSON.stringify({ moved: add(13), what: '튼튼한 3개', note: '', logs }); logs.forEach(l => photos.push({ id: pid++, group_id: gi + 1, nickname: nick, date: l.date, cond_id: 'P', cond_name: '화분', url: potSVG(l.h, l.leaf, pid), caption: '' })); }

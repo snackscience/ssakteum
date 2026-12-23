@@ -34,6 +34,7 @@ const STEPS = [
   [2, '무씨 발아 관찰하기', '약 2주'],
   [3, '화분으로 옮기고 집에서 기록하기', '이후'],
 ];
+const STEP_SHORT = ['준비와 설계', '발아 관찰', '화분 기록'];
 const TITLE = Object.fromEntries(PAGES.map(p => [p[0], p[1]]));
 const FLOW = PAGES.filter(p => p[2]).map(p => p[0]);
 
@@ -133,7 +134,7 @@ function done(r) {
     team: filled(T.no) && T.members.some(m => filled(m.name)),
     design: !!G.exp && filled(G.manip) && filled(G.dep) && filled(G.hypoIf) && trays().length >= 2 && trays().every(t => filled(t.cond)),
     journal: dayList().length >= 1, table: dayList().length >= 3,
-    analysis: filled(D.an.rate) && filled(D.an.concl), stats: filled(D.an.stat) && filled(D.an.aiLink),
+    analysis: !!D.an.submitted, stats: filled(D.an.stat) && filled(D.an.aiLink),
     grow: D.grow.logs.length > 0,
   })[r] || false;
 }
@@ -155,9 +156,10 @@ function toggleMega(on) { const m = $('#mega'); on = on ?? !m.classList.contains
 function shell(route) {
   $$('.rail .ri[data-r]').forEach(a => a.classList.toggle('on', a.dataset.r === route));
   $('#riHome').classList.toggle('on', route === 'home');
-  $('#riStats').classList.toggle('locked', !['rate', 'root', 'speed', 'concl'].every(k => filled(D.an[k])));
+  $('#riStats').classList.toggle('locked', !D.an.submitted);
   $('#abLesson').textContent = TITLE[route] || '처음 화면';
-  $('#railStep').textContent = `${curStep()} / 3 단계`;
+  const rs = (PAGES.find(p => p[0] === route) || [])[2];
+  $('#railStep').innerHTML = `<div class="rs-h">단계</div>${[1, 2, 3].map(n => `<a href="#${stepItems(n).find(r => r !== 'guide') || 'home'}" class="rs ${stepDone(n) ? 'done' : ''} ${n === rs ? 'now' : ''}" title="${n}단계 · ${STEP_SHORT[n - 1]}">${n}</a>`).join('')}<div class="rs-t">${rs ? `${rs}단계<br>${STEP_SHORT[rs - 1]}` : `지금<br>${curStep()}단계`}</div>`;
   document.title = (TITLE[route] || '처음 화면') + ' · 싹틔움 무씨 발아';
   drawMega(route);
 }
@@ -166,7 +168,8 @@ function pager(route) {
   const pv = FLOW[i - 1], nx = FLOW[i + 1];
   return `<nav class="pager">${pv ? `<a class="pg prev" href="#${pv}"><small>← 이전</small><b>${esc(TITLE[pv])}</b></a>` : '<span></span>'}${nx ? `<a class="pg next" href="#${nx}"><small>다음 →</small><b>${esc(TITLE[nx])}</b></a>` : '<span></span>'}</nav>`;
 }
-const head = (no, title, lead = '', acts = '') => `<div class="phead"><div><div class="pno">${no}</div><h1>${esc(title)}</h1>${lead ? `<p>${lead}</p>` : ''}</div>${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
+const pageNo = () => { const r = (location.hash || '#home').slice(1).split('?')[0], i = FLOW.indexOf(r), st = (PAGES.find(p => p[0] === r) || [])[2]; return i < 0 ? '' : `<span class="pst">${st}단계 · ${STEP_SHORT[st - 1]}</span> ${String(i + 1).padStart(2, '0')}`; };
+const head = (no, title, lead = '', acts = '') => `<div class="phead"><div><div class="pno">${pageNo() || no}</div><h1>${esc(title)}</h1>${lead ? `<p>${lead}</p>` : ''}</div>${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
 
 /* ---------------- 시작 ---------------- */
 const realApi = api;
@@ -467,7 +470,7 @@ VIEWS.analysis = function () {
   const ach = (k, unit, fine) => AKIND === 'line' ? lineChart({ xs: st.map(x => '쟁반' + x.t.id), series: [{ name: { rate: '발아율', root: '평균 뿌리 길이', speed: '생장 속도' }[k], color: TCOL[0], ys: vals[k] }], yLabel: unit, fine, height: 340 }) : (k === 'root' ? rootBar : bar(k, unit));
   const bar = (k, unit) => barChart({ groups: st.map((x, i) => ({ name: '쟁반' + x.t.id, value: x.s[k], color: tcol(i) })), unit, height: 300, yMax: k === 'rate' ? 100 : null });
   const rootBar = groupBarChart({ xs: ['마지막 관찰'], series: st.map((x, i) => ({ name: '쟁반' + x.t.id, color: tcol(i), ys: [x.s.root == null ? null : x.s.root / 10] })), yLabel: 'cm', fine: 0.1, height: 340 });
-  const wrote = ['rate', 'root', 'speed', 'concl'].every(k => filled(D.an[k]));
+  const wrote = !!D.an.submitted;
   V().innerHTML = `${head('05', '탐구 데이터 분석', '마지막 관찰까지의 값이 자동으로 계산돼요. 숫자를 보고 우리 말로 해석해요.')}
   <div class="sec"><div class="tbl-wrap"><table class="tbl">
     <tr><th class="l">쟁반 (실험 조건)</th><th>발아율</th><th>평균 뿌리 길이</th><th>일평균 생장 속도</th></tr>
@@ -483,8 +486,18 @@ VIEWS.analysis = function () {
     <label class="f">평균 뿌리 길이</label>${tx('an.root', '예: 마지막 날 평균 뿌리 길이는 쟁반A 28mm, 쟁반B 19mm였다.', 3)}
     <label class="f">일평균 생장 속도</label>${tx('an.speed', '예: 쟁반A는 하루에 약 3.5mm씩 자라 가장 빨랐다.', 3)}
     <label class="f">결론 (가설과 비교해요)</label>${tx('an.concl', `가설: ${D.design.hypoIf || '(조작 변인)'}이면, ${D.design.hypoThen || '(종속 변인)'} 것이다. → 결과는 가설과 같았나요? 무씨가 잘 발아되려면 어떤 조건이 필요할까요?`, 4)}</div>
-  ${wrote ? '<a class="today-card" href="#stats"><div><div class="muted small">분석 쓰기를 마쳤어요</div><b>통계 분석으로 결론 확인하기</b></div><span class="go">→</span></a>' : '<div class="tip">분석 쓰기 네 칸을 모두 채우면 다음 메뉴 <b>통계 분석</b>이 열려요.</div>'}`;
-  bind(V(), el => { if (/^an\.(rate|root|speed|concl)$/.test(el.dataset.k || '') && ['rate', 'root', 'speed', 'concl'].every(k => filled(D.an[k])) && !$('#view .today-card')) { clearTimeout(VIEWS._u); VIEWS._u = setTimeout(() => { const y = scrollY; route(); scrollTo(0, y); toast('통계 분석 메뉴가 열렸어요.'); }, 900); } });
+  <div class="submitbar"><div class="sb-msg">${wrote ? `<b>제출했어요</b> <span class="muted small">${esc(String(D.an.submitted).replace('T', ' ').slice(0, 16))} · 고친 뒤 다시 제출할 수 있어요</span>` : '<b>분석 쓰기를 마치면 제출해요</b> <span class="muted small">제출하면 다음 메뉴 ‘통계 분석’이 열려요</span>'}</div>
+    <button class="btn" id="anSave">중간 저장</button><button class="btn pri" id="anSubmit">${wrote ? '다시 제출하기' : '제출하기'}</button></div>
+  ${wrote ? '<a class="today-card" href="#stats"><div><div class="muted small">분석을 제출했어요</div><b>통계 분석으로 결론 확인하기</b></div><span class="go">→</span></a>' : ''}`;
+  bind();
+  $('#anSave').onclick = async () => { await saveNow(); if (!$('#saveSt').classList.contains('error')) toast('저장했어요.'); };
+  $('#anSubmit').onclick = async () => {
+    const miss = [['rate', '발아율'], ['root', '평균 뿌리 길이'], ['speed', '일평균 생장 속도'], ['concl', '결론']].filter(([k]) => !filled(D.an[k])).map(x => x[1]);
+    if (miss.length) return toast(`${miss.join(', ')} 칸을 채워 주세요.`);
+    if (!wrote && !confirm('분석을 제출할까요? 제출하면 통계 분석이 열려요. 제출한 뒤에도 고칠 수 있어요.')) return;
+    const n = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16); D.an.submitted = n; await saveNow();
+    toast(wrote ? '다시 제출했어요.' : '제출했어요. 통계 분석이 열렸어요.'); const y = scrollY; route(); scrollTo(0, y);
+  };
   $$('#akind button').forEach(b => b.onclick = () => { AKIND = b.dataset.k; const y = scrollY; route(); scrollTo(0, y); });
 };
 
@@ -492,7 +505,7 @@ VIEWS.analysis = function () {
    통계 분석 (분석 쓰기를 마치면 열림)
    ===================================================================== */
 VIEWS.stats = function () {
-  const wrote = ['rate', 'root', 'speed', 'concl'].every(k => filled(D.an[k]));
+  const wrote = !!D.an.submitted;
   const A = seedAnalysis(trays(), dayList().map(d => ({ n: dayNo(d), t: DAYS[d].trays || {} })));
   V().innerHTML = `${head('08', '통계 분석', '우리가 본 차이가 정말 조건 때문일까요, 아니면 우연일까요? 통계로 확인해 봐요.')}
   ${wrote ? `<div class="sec"><div class="tip" style="margin-top:0">p가 0.05보다 작으면 <b>우연으로 보기 어려운 차이</b>라고 해요. 숫자는 ‘자세히 보기’를 누르면 볼 수 있어요.</div>${statsHTML(A)}</div>
@@ -508,7 +521,7 @@ VIEWS.stats = function () {
       <div class="muted small" id="linkMsg" style="margin-top:4px"></div>
       <div class="tip">AI의 말이 언제나 맞지는 않아요. 우리 데이터와 교과서로 확인하고, 쓸지 말지는 모둠이 정해요.</div></div>
     <div class="sec"><h3>통계 결과를 보고 결론을 다시 생각해 봐요</h3>${tx('an.stat', '예: 발아율 차이는 우연일 수도 있지만, 발아 속도와 뿌리 길이 차이는 우연으로 보기 어려웠다. 그래서 물의 양은 싹이 트는지보다 얼마나 빨리, 잘 자라는지에 더 큰 영향을 준다고 결론 내렸다.', 5)}</div>`
-  : `<div class="lockcard"><b>탐구 데이터 분석의 분석 쓰기 네 칸을 모두 채우면 열려요</b><p class="muted small">발아율, 평균 뿌리 길이, 일평균 생장 속도, 결론을 먼저 우리 말로 써 보세요. 그다음 통계로 우리 결론이 맞는지 확인해요.</p><a class="btn pri" href="#analysis">분석 쓰러 가기</a></div>`}`;
+  : `<div class="lockcard"><b>탐구 데이터 분석을 제출하면 열려요</b><p class="muted small">발아율, 평균 뿌리 길이, 일평균 생장 속도, 결론을 먼저 우리 말로 쓰고 ‘제출하기’를 눌러 주세요. 그다음 통계로 우리 결론이 맞는지 확인해요.</p><a class="btn pri" href="#analysis">분석 쓰러 가기</a></div>`}`;
   bind();
   if (!wrote) return;
   const chk = () => { const v = (D.an.aiLink || '').trim(); $('#linkMsg').textContent = !v ? '' : /^https?:\/\/\S+$/.test(v) ? '링크가 저장됐어요.' : 'https:// 로 시작하는 링크를 붙여 넣어 주세요.'; };
