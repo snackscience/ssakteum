@@ -39,9 +39,10 @@ function buildSample() {
     }),
     an: JSON.stringify({
       rate: '마지막 날 발아율은 쟁반B(물 15mL)가 95%로 가장 높았고, 쟁반A(5mL) 75%, 쟁반C(40mL) 60% 순이었다. 쟁반B는 2일차부터 다른 쟁반보다 빨리 늘었다.',
-      root: '마지막 날 평균 뿌리 길이는 쟁반B 28.2mm, 쟁반A 13.6mm, 쟁반C 9.0mm였다. 쟁반C는 물에 잠겨 뿌리가 거의 자라지 않았다.',
-      speed: '일평균 생장 속도는 쟁반B가 약 2.8mm/일로 가장 빨랐고, 쟁반C는 약 0.8mm/일로 가장 느렸다.',
+      root: '마지막 날 평균 뿌리 길이는 쟁반B 24.8mm, 쟁반A 13.9mm, 쟁반C 9.5mm였다. 쟁반C는 물에 잠겨 뿌리가 거의 자라지 않았다.',
+      speed: '일평균 생장 속도는 쟁반B가 약 2.5mm/일로 가장 빨랐고, 쟁반C는 약 0.8mm/일로 가장 느렸다.',
       concl: '가설대로 물이 너무 적거나 너무 많을 때 발아율이 낮았다. 물이 적으면 씨앗이 물을 충분히 흡수하지 못하고, 물에 잠기면 산소가 부족해 호흡을 못 하기 때문이라고 생각한다. 무씨가 잘 발아되려면 탈지면이 촉촉하되 씨앗이 잠기지 않을 만큼의 물이 필요하다.',
+      stat: '발아율은 쟁반B와 쟁반C 사이에서만 우연으로 보기 어려운 차이가 나왔고, 쟁반A와 쟁반B의 차이는 우연일 수도 있었다. 발아 속도는 쟁반B가 다른 두 쟁반보다 뚜렷하게 빨랐다. 뿌리 길이는 세 쟁반 모두 서로 뚜렷하게 달랐다. 그래서 물이 조금 적을 때는 싹은 트지만 뿌리가 덜 자라고, 물이 너무 많으면 발아와 생장이 모두 나빠진다고 결론을 고쳤다.',
     }),
     grow: JSON.stringify({ moved: '2026-12-14', what: '쟁반B에서 튼튼한 3개', note: '뿌리가 길어서 흙을 깊게 팠다. 떡잎이 진한 초록색이었다.',
       logs: [{ date: '2026-12-15', h: 32, leaf: 2, memo: '화분에 옮긴 다음 날, 조금 시들었다' }, { date: '2026-12-17', h: 41, leaf: 2, memo: '다시 꼿꼿하게 섰다' }, { date: '2026-12-20', h: 55, leaf: 3, memo: '본잎이 하나 나왔다' }, { date: '2026-12-23', h: 68, leaf: 4, memo: '본잎이 두 장, 잎이 거칠다' }] }),
@@ -52,7 +53,9 @@ function buildSample() {
   days.forEach((n, k) => {
     const date = add(n - 1), trays = {};
     Object.entries(T).forEach(([id, t]) => {
-      trays[id] = { temp: temps[k], water: k === 3 && id !== 'C' ? t.water + 2 : (k === 0 ? t.water : (id === 'C' ? 10 : Math.round(t.water / 2))), seeds: 20, germ: t.germ[k], root: t.root[k],
+      const rt = t.root[k], roots = rt == null ? [null, null, null, null, null] : [0, 1, 2, 3, 4].map(j => Math.max(0.5, Math.round((rt + (((j * 37 + id.charCodeAt(0) * 3) % 9) - 4) * rt * 0.06) * 10) / 10));
+      const avg = rt == null ? null : Math.round(roots.reduce((a, b) => a + b, 0) / 5 * 10) / 10;
+      trays[id] = { roots, temp: temps[k], water: k === 3 && id !== 'C' ? t.water + 2 : (k === 0 ? t.water : (id === 'C' ? 10 : Math.round(t.water / 2))), seeds: 20, germ: t.germ[k], root: avg,
         seed: obs[id][k], stem: k >= 3 ? (id === 'C' ? '떡잎이 작고 연함' : '떡잎이 벌어짐') : '미발생', etc: id === 'C' && k >= 4 ? '흰 곰팡이 조금' : (k >= 4 ? '떡잎 초록색' : '특이 사항 없음') };
       if ([1, 3, 4, 8].includes(k)) photos.push({ id: pid++, date, cond_id: id, cond_name: '쟁반' + id, url: traySVG(id, t, k), caption: `${n}일차 쟁반${id}` });
     });

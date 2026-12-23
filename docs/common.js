@@ -223,3 +223,161 @@ async function relayCall(pack) {
   return j;
 }
 async function sha256hex(s) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join(''); }
+
+/* =====================================================================
+   묶음 막대그래프 (일차별 · 쟁반별)
+   ===================================================================== */
+function groupBarChart({ xs, series, yLabel = '', height = 300, fine = 0 }) {
+  const W = 720, H = height, L = 56, R = 16, T = 18, B = 42;
+  const vals = series.flatMap(s => s.ys).filter(v => v != null && isFinite(v));
+  if (!vals.length || !xs.length) return '<div class="muted small" style="padding:30px;text-align:center">아직 그릴 데이터가 없어요.</div>';
+  let hi = Math.max(...vals) || 1; const step = Math.max(fine || 0, niceStep(hi / 5)); hi = Math.ceil(hi / step - 1e-9) * step;
+  const Y = v => T + (H - T - B) * (1 - v / hi), gw = (W - L - R) / xs.length, bw = Math.min(26, gw * .8 / series.length);
+  let g = fineGrid(0, hi, fine, Y, L, W - R); const dec = fine ? 1 : (step < 1 ? 1 : 0);
+  for (let i = 0, v = 0; v <= hi + 1e-9; i++, v = i * step) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#dfe4ee"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="#7b849b">${v.toFixed(dec)}</text>`;
+  g += `<text x="14" y="${(T + H - B) / 2}" transform="rotate(-90 14 ${(T + H - B) / 2})" text-anchor="middle" font-size="11.5" fill="#46506b">${esc(yLabel)}</text>`;
+  xs.forEach((x, i) => {
+    const c = L + gw * i + gw / 2, x0 = c - bw * series.length / 2;
+    series.forEach((s, k) => { const v = s.ys[i]; if (v == null || !isFinite(v)) return;
+      g += `<rect x="${x0 + k * bw + 1}" y="${Y(v)}" width="${bw - 2}" height="${Y(0) - Y(v)}" rx="2" fill="${s.color}"><title>${esc(s.name)} ${esc(x)}: ${fx(v, dec || 1)}</title></rect>`; });
+    if (i % Math.ceil(xs.length / 12) === 0) g += `<text x="${c}" y="${H - B + 18}" text-anchor="middle" font-size="11" fill="#7b849b">${esc(x)}</text>`;
+  });
+  const leg = series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('');
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}">${g}</svg><div class="legend">${leg}</div></div>`;
+}
+
+/* =====================================================================
+   통계 검정 (피셔 정확 검정 · 로그순위 검정 · t검정 · 분산분석)
+   ===================================================================== */
+const ST = (() => {
+  const lg = x => { const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, .1208650973866179e-2, -.5395239384953e-5];
+    let y = x, t = x + 5.5; t -= (x + .5) * Math.log(t); let s = 1.000000000190015; c.forEach(v => s += v / ++y); return -t + Math.log(2.5066282746310005 * s / x); };
+  const lf = n => lg(n + 1);
+  function betacf(a, b, x) { let qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap; if (Math.abs(d) < 1e-30) d = 1e-30; d = 1 / d; let h = d;
+    for (let m = 1; m <= 200; m++) { const m2 = 2 * m; let aa = m * (b - m) * x / ((qam + m2) * (a + m2)); d = 1 + aa * d; if (Math.abs(d) < 1e-30) d = 1e-30; c = 1 + aa / c; if (Math.abs(c) < 1e-30) c = 1e-30; d = 1 / d; h *= d * c;
+      aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2)); d = 1 + aa * d; if (Math.abs(d) < 1e-30) d = 1e-30; c = 1 + aa / c; if (Math.abs(c) < 1e-30) c = 1e-30; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 3e-12) break; } return h; }
+  function ibeta(x, a, b) { if (x <= 0) return 0; if (x >= 1) return 1; const bt = Math.exp(lg(a + b) - lg(a) - lg(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b; }
+  function gammaP(a, x) { if (x <= 0) return 0; if (x < a + 1) { let ap = a, s = 1 / a, d = s; for (let i = 0; i < 300; i++) { ap++; d *= x / ap; s += d; if (Math.abs(d) < Math.abs(s) * 1e-12) break; } return s * Math.exp(-x + a * Math.log(x) - lg(a)); }
+    let b = x + 1 - a, c = 1e30, d = 1 / b, h = d; for (let i = 1; i < 300; i++) { const an = -i * (i - a); b += 2; d = an * d + b; if (Math.abs(d) < 1e-30) d = 1e-30; c = b + an / c; if (Math.abs(c) < 1e-30) c = 1e-30; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-12) break; }
+    return 1 - Math.exp(-x + a * Math.log(x) - lg(a)) * h; }
+  const chiP = (x, df) => df > 0 ? Math.max(0, 1 - gammaP(df / 2, x / 2)) : 1;
+  const tP = (t, df) => ibeta(df / (df + t * t), df / 2, .5);
+  const fP = (F, d1, d2) => ibeta(d2 / (d2 + d1 * F), d2 / 2, d1 / 2);
+  const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+  const vari = a => { const m = mean(a); return a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - 1); };
+  // 2×2 피셔 정확 검정 (양측)
+  function fisher(a, b, c, d) {
+    const n = a + b + c + d, r1 = a + b, c1 = a + c, lo = Math.max(0, c1 - (n - r1)), hi = Math.min(r1, c1);
+    const p = x => Math.exp(lf(r1) + lf(n - r1) + lf(c1) + lf(n - c1) - lf(n) - lf(x) - lf(r1 - x) - lf(c1 - x) - lf(n - r1 - c1 + x));
+    const p0 = p(a); let s = 0; for (let x = lo; x <= hi; x++) { const px = p(x); if (px <= p0 * (1 + 1e-7)) s += px; } return Math.min(1, s);
+  }
+  // k×2 카이제곱 (발아/미발아)
+  function chi(rows) {
+    const N = rows.reduce((s, r) => s + r[0] + r[1], 0), C0 = rows.reduce((s, r) => s + r[0], 0), C1 = N - C0; let x = 0;
+    rows.forEach(r => { const n = r[0] + r[1]; [[r[0], n * C0 / N], [r[1], n * C1 / N]].forEach(([o, e]) => { if (e > 0) x += (o - e) ** 2 / e; }); });
+    return { x, df: rows.length - 1, p: chiP(x, rows.length - 1) };
+  }
+  // 로그순위 검정: groups = [{times:[발아한 일차...], n: 전체 씨앗}]
+  function logrank(groups) {
+    const k = groups.length, ts = [...new Set(groups.flatMap(g => g.times))].sort((a, b) => a - b);
+    const O = Array(k).fill(0), E = Array(k).fill(0), V = Array.from({ length: k }, () => Array(k).fill(0));
+    ts.forEach(t => {
+      const n = groups.map(g => g.n - g.times.filter(x => x < t).length), d = groups.map(g => g.times.filter(x => x === t).length);
+      const N = n.reduce((s, v) => s + v, 0), D = d.reduce((s, v) => s + v, 0); if (N < 2 || !D) return;
+      for (let i = 0; i < k; i++) { O[i] += d[i]; E[i] += D * n[i] / N;
+        for (let j = 0; j < k; j++) V[i][j] += D * (N - D) / (N - 1) * (n[i] / N) * ((i === j ? 1 : 0) - n[j] / N); }
+    });
+    const m = k - 1, z = O.slice(0, m).map((o, i) => o - E[i]), A = V.slice(0, m).map((r, i) => [...r.slice(0, m), z[i]]);
+    for (let c = 0; c < m; c++) { let piv = c; for (let r = c + 1; r < m; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r; [A[c], A[piv]] = [A[piv], A[c]];
+      if (Math.abs(A[c][c]) < 1e-12) return { x: 0, df: m, p: 1 }; for (let r = 0; r < m; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let q = c; q <= m; q++) A[r][q] -= f * A[c][q]; } }
+    const x = z.reduce((s, v, i) => s + v * A[i][m] / A[i][i], 0);
+    return { x, df: m, p: chiP(x, m), O, E };
+  }
+  function welch(a, b) {
+    const va = vari(a) / a.length, vb = vari(b) / b.length, se = Math.sqrt(va + vb); if (!se) return { t: 0, df: a.length + b.length - 2, p: 1, d: 0 };
+    const t = (mean(a) - mean(b)) / se, df = (va + vb) ** 2 / (va ** 2 / (a.length - 1) + vb ** 2 / (b.length - 1));
+    const sp = Math.sqrt(((a.length - 1) * vari(a) + (b.length - 1) * vari(b)) / (a.length + b.length - 2));
+    return { t, df, p: tP(Math.abs(t), df), d: sp ? (mean(a) - mean(b)) / sp : 0 };
+  }
+  function anova(gs) {
+    const all = gs.flat(), M = mean(all), k = gs.length, N = all.length;
+    const ssb = gs.reduce((s, g) => s + g.length * (mean(g) - M) ** 2, 0), ssw = gs.reduce((s, g) => s + g.reduce((q, v) => q + (v - mean(g)) ** 2, 0), 0);
+    const d1 = k - 1, d2 = N - k; if (d2 < 1 || !ssw) return { F: 0, d1, d2, p: 1, eta: 0 };
+    const F = (ssb / d1) / (ssw / d2); return { F, d1, d2, p: fP(F, d1, d2), eta: ssb / (ssb + ssw) };
+  }
+  return { fisher, chi, logrank, welch, anova, mean, vari, chiP };
+})();
+
+/* 무씨 발아 데이터 분석
+   trays: [{id, cond, seeds}], recs: [{n:일차, t:{A:{germ, seeds, roots:[], root}}}] (일차 순) */
+function seedAnalysis(trays, recs) {
+  const out = { trays: [], ok: trays.length >= 2 };
+  trays.forEach(t => {
+    let prev = 0, times = [], seeds = t.seeds || 20, last = null, t50 = null;
+    recs.forEach(r => { const v = r.t[t.id]; if (!v || v.germ == null) return; seeds = v.seeds ?? seeds;
+      const g = Math.max(prev, Math.min(v.germ, seeds)); for (let i = prev; i < g; i++) times.push(r.n); prev = g; last = r.n;
+      if (t50 == null && g >= seeds / 2) t50 = r.n; });
+    const mgt = times.length ? ST.mean(times) : null;
+    // 뿌리 개체값: 마지막으로 2개 이상 잰 날
+    let roots = [], rootDay = null;
+    [...recs].reverse().some(r => { const v = r.t[t.id]; const a = (v?.roots || []).filter(x => x != null && x !== '' && isFinite(x)).map(Number); if (a.length >= 2) { roots = a; rootDay = r.n; return true; } return false; });
+    out.trays.push({ id: t.id, cond: t.cond, seeds, germ: prev, rate: seeds ? prev / seeds * 100 : null, times, t50, mgt, last, roots, rootDay });
+  });
+  const T = out.trays; if (!out.ok) return out;
+  // 발아율
+  const pairs = []; for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) pairs.push([T[i], T[j]]);
+  out.germ = { all: T.length > 2 ? ST.chi(T.map(x => [x.germ, x.seeds - x.germ])) : null,
+    pairs: pairs.map(([a, b]) => ({ a: a.id, b: b.id, diff: a.rate - b.rate, p: ST.fisher(a.germ, a.seeds - a.germ, b.germ, b.seeds - b.germ) })) };
+  out.germ.p = T.length > 2 ? out.germ.all.p : out.germ.pairs[0].p;
+  // 발아 속도
+  if (T.every(x => x.last != null)) {
+    out.speed = { all: ST.logrank(T.map(x => ({ times: x.times, n: x.seeds }))),
+      pairs: pairs.map(([a, b]) => ({ a: a.id, b: b.id, p: ST.logrank([{ times: a.times, n: a.seeds }, { times: b.times, n: b.seeds }]).p })) };
+    out.speed.p = out.speed.all.p;
+  }
+  // 뿌리 길이
+  if (T.every(x => x.roots.length >= 2)) {
+    out.root = { pairs: pairs.map(([a, b]) => ({ a: a.id, b: b.id, ...ST.welch(a.roots, b.roots) })) };
+    out.root.all = T.length > 2 ? ST.anova(T.map(x => x.roots)) : null;
+    out.root.p = T.length > 2 ? out.root.all.p : out.root.pairs[0].p;
+  }
+  return out;
+}
+const pTxt = p => p == null ? '–' : p < .001 ? 'p < 0.001' : 'p = ' + p.toFixed(3);
+const sigTag = p => p == null ? '' : p < .05 ? '<span class="sig yes">우연으로 보기 어려운 차이예요</span>' : '<span class="sig no">우연일 수도 있어요</span>';
+function statsHTML(A, { teacher = false } = {}) {
+  if (!A.ok) return '<p class="muted">쟁반이 2개 이상 있어야 비교할 수 있어요.</p>';
+  const T = A.trays, f1 = v => v == null ? '–' : fx(v, 1), pr = list => list.length > 1 ? `<table class="tbl small"><tr><th>비교</th><th>결과</th><th>${teacher ? '' : '자세히'}</th></tr>${list.map(x => `<tr><td>쟁반${x.a} ↔ 쟁반${x.b}</td><td>${x.p < .05 ? '차이 있음' : '차이 뚜렷하지 않음'}</td><td>${pTxt(x.p)}${x.d != null ? ` · d = ${fx(x.d, 2)}` : ''}</td></tr>`).join('')}</table>` : '';
+  const card = (no, title, q, body, p, detail) => `<div class="stc"><div class="stc-h"><span class="stc-n">${no}</span><div><b>${title}</b><div class="muted small">${q}</div></div>${sigTag(p)}</div>${body}
+    <details ${teacher ? 'open' : ''}><summary>자세히 보기</summary><div class="stc-d">${detail}</div></details></div>`;
+  let h = '';
+  h += card(1, '발아율 차이', '쟁반마다 싹 튼 씨앗의 비율이 정말 다를까?',
+    `<div class="stc-row">${T.map(x => `<span><b>쟁반${x.id}</b> ${f1(x.rate)}% <small>(${x.germ}/${x.seeds})</small></span>`).join('')}</div>`, A.germ.p,
+    `${T.length > 2 ? `<p>카이제곱 검정: χ² = ${fx(A.germ.all.x, 2)}, 자유도 ${A.germ.all.df}, ${pTxt(A.germ.all.p)}</p>` : `<p>피셔 정확 검정: ${pTxt(A.germ.p)}</p>`}${pr(A.germ.pairs)}
+     <p class="muted small">씨앗 수가 적어서 2개씩 비교할 때는 피셔 정확 검정을 써요. p가 0.05보다 작으면 우연으로 보기 어려운 차이라고 해요.</p>`);
+  h += card(2, '발아 속도 차이', '어느 쟁반이 더 빨리 싹 텄을까?',
+    `<div class="stc-row">${T.map(x => `<span><b>쟁반${x.id}</b> 절반 발아 ${x.t50 ? x.t50 + '일차' : '아직'} <small>· 평균 ${f1(x.mgt)}일</small></span>`).join('')}</div>`, A.speed?.p,
+    A.speed ? `<p>로그순위 검정: χ² = ${fx(A.speed.all.x, 2)}, 자유도 ${A.speed.all.df}, ${pTxt(A.speed.all.p)}</p>${pr(A.speed.pairs)}<p class="muted small">씨앗 하나하나가 며칠째에 싹 텄는지를 모아 쟁반끼리 비교해요. 최종 발아율이 같아도 속도 차이를 알 수 있어요.</p>` : '<p class="muted">관찰 기록이 더 필요해요.</p>');
+  h += card(3, '뿌리 길이 차이', '쟁반마다 뿌리 길이가 정말 다를까?',
+    T.every(x => x.roots.length >= 2) ? `<div class="stc-row">${T.map(x => `<span><b>쟁반${x.id}</b> 평균 ${f1(ST.mean(x.roots))}mm <small>(${x.roots.length}개 · ${x.rootDay}일차)</small></span>`).join('')}</div>` : '<p class="muted small">관찰 일지에서 쟁반마다 씨앗 5개의 뿌리 길이를 따로 적으면 비교할 수 있어요.</p>', A.root?.p,
+    A.root ? `${A.root.all ? `<p>일원분산분석: F(${A.root.all.d1}, ${A.root.all.d2}) = ${fx(A.root.all.F, 2)}, ${pTxt(A.root.all.p)}, η² = ${fx(A.root.all.eta, 2)}</p>` : `<p>t검정(Welch): t = ${fx(A.root.pairs[0].t, 2)}, 자유도 ${fx(A.root.pairs[0].df, 1)}, ${pTxt(A.root.pairs[0].p)}, 효과 크기 d = ${fx(A.root.pairs[0].d, 2)}</p>`}${pr(A.root.pairs)}
+      <p class="muted small">효과 크기 d가 0.8보다 크면 차이가 큰 편이에요.</p>` : '<p class="muted">개체별 뿌리 길이가 필요해요.</p>');
+  return h;
+}
+
+/* 사진 슬라이드쇼 */
+function slideshow(list, start = 0) {
+  if (!list.length) return toast('보여 줄 사진이 없어요.');
+  let i = start, timer = null;
+  const d = document.createElement('div'); d.className = 'slides';
+  d.innerHTML = `<div class="sl-top"><span class="sl-cnt"></span><span style="flex:1"></span><button class="sl-b" data-a="play">▶ 자동 넘기기</button><button class="sl-b" data-a="x">닫기 ✕</button></div>
+    <button class="sl-nav prev" data-a="p">‹</button><figure><img alt=""><figcaption></figcaption></figure><button class="sl-nav next" data-a="n">›</button>`;
+  const show = () => { const p = list[i]; $('img', d).src = p.url; $('figcaption', d).textContent = p.cap || ''; $('.sl-cnt', d).textContent = `${i + 1} / ${list.length}`; };
+  const go = k => { i = (i + k + list.length) % list.length; show(); };
+  const close = () => { clearInterval(timer); document.removeEventListener('keydown', key); d.remove(); };
+  const key = e => { if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'Escape') close(); };
+  d.onclick = e => { const a = e.target.dataset.a; if (a === 'p') go(-1); else if (a === 'n') go(1); else if (a === 'x') close();
+    else if (a === 'play') { if (timer) { clearInterval(timer); timer = null; e.target.textContent = '▶ 자동 넘기기'; } else { timer = setInterval(() => go(1), 3000); e.target.textContent = '❚❚ 멈추기'; } } };
+  document.addEventListener('keydown', key); document.body.appendChild(d); show();
+}
