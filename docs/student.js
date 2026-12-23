@@ -26,7 +26,7 @@ const TRAY_IDS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const PAGES = [
   ['home', '처음 화면', 0],
   ['guide', '활동 안내', 1], ['team', '팀 구성 및 역할', 1], ['theory', '이론적 배경', 1], ['design', '탐구 설계', 1],
-  ['journal', '관찰 일지', 2], ['table', '누적 관찰 기록표', 2], ['analysis', '탐구 데이터 분석', 2], ['aifb', 'AI 피드백', 2],
+  ['journal', '관찰 일지', 2], ['table', '누적 관찰 기록표', 2], ['analysis', '탐구 데이터 분석', 2], ['stats', '통계 분석', 2], ['aifb', 'AI 피드백', 2],
   ['grow', '화분 옮기기 · 성장 기록', 3],
 ];
 const STEPS = [
@@ -133,7 +133,7 @@ function done(r) {
     team: filled(T.no) && T.members.some(m => filled(m.name)),
     design: !!G.exp && filled(G.manip) && filled(G.dep) && filled(G.hypoIf) && trays().length >= 2 && trays().every(t => filled(t.cond)),
     journal: dayList().length >= 1, table: dayList().length >= 3,
-    analysis: filled(D.an.rate) && filled(D.an.concl), aifb: D.ai.rounds.some(x => filled(x.fb)),
+    analysis: filled(D.an.rate) && filled(D.an.concl), stats: filled(D.an.stat), aifb: D.ai.rounds.some(x => filled(x.fb)),
     grow: D.grow.logs.length > 0,
   })[r] || false;
 }
@@ -194,6 +194,7 @@ async function boot() {
   window.onhashchange = route; route();
 }
 const VIEWS = {};
+function route_pager() { const r = (location.hash || '#home').slice(1).split('?')[0]; const pg = $('#view .pager'); if (pg) pg.remove(); if (FLOW.includes(r)) V().insertAdjacentHTML('beforeend', pager(r)); }
 function route() {
   const r = (location.hash || '#home').slice(1).split('?')[0];
   const fn = VIEWS[r] ? r : 'home';
@@ -425,7 +426,7 @@ function shiftDate(d, n) { const t = new Date(d + 'T12:00:00'); t.setDate(t.getD
 /* =====================================================================
    07 누적 관찰 기록표
    ===================================================================== */
-let CKIND = 'line', CWHAT = 'root';
+let CKIND = 'line';
 VIEWS.table = function () {
   const ds = dayList(), byNo = {}; ds.forEach(d => { byNo[dayNo(d)] = d; });
   const maxN = Math.max(20, ...ds.map(dayNo));
@@ -441,19 +442,12 @@ VIEWS.table = function () {
     ${Array.from({ length: maxN }, (_, k) => { const n = k + 1, d = byNo[n];
       return `<tr class="${d ? 'has' : ''}"><th>${d ? `<a href="#journal?d=${d}">${n}일차</a>` : `${n}일차`}</th>${cols.map(([c]) => trays().map(t => { const v = d ? val(d, t.id, c) : null; return `<td>${v == null ? '' : fx(v, c === 'germ' ? 0 : 1)}</td>`; }).join('')).join('')}</tr>`; }).join('')}
   </table></div></div>
-  <div class="sec"><div class="row"><h3 style="margin:0">그래프</h3><span style="flex:1"></span>
+  <div class="sec"><div class="row"><h3 style="margin:0">그래프</h3><span class="muted small" style="margin-left:8px">가로축은 관찰 일차예요.</span><span style="flex:1"></span>
     <div class="ctog" id="ckind"><button data-k="line" class="${CKIND === 'line' ? 'on' : ''}">꺾은선</button><button data-k="bar" class="${CKIND === 'bar' ? 'on' : ''}">막대</button></div></div>
-    <div class="ctog" id="cwhat" style="margin-top:12px"><button data-w="root" class="${CWHAT === 'root' ? 'on' : ''}">평균 뿌리 길이</button><button data-w="germ" class="${CWHAT === 'germ' ? 'on' : ''}">누적 발아 개수</button><button data-w="rate" class="${CWHAT === 'rate' ? 'on' : ''}">발아율</button></div>
-    <div class="chart-big" id="bigChart" style="margin-top:12px"></div>
-    <div class="muted small">${CWHAT === 'root' ? '뿌리 길이는 cm로 바꿔서 그렸어요. 가는 눈금 한 칸이 0.1cm(1mm)예요.' : ''} 가로축은 관찰 일차예요. ${trays().map((t, i) => `<span class="tcond"><i class="dot" style="background:${tcol(i)}"></i>쟁반${t.id}: ${esc(trayCond(t))}</span>`).join('')}</div></div>`;
-  const drawBig = () => {
-    const conf = { root: ['cm', 0.1, v => v == null ? null : v / 10], germ: ['개', 0, v => v], rate: ['%', 0, v => v] }[CWHAT];
-    const series = ser(CWHAT === 'rate' ? 'rate' : CWHAT).map(x => ({ ...x, ys: x.ys.map(conf[2]) }));
-    $('#bigChart').innerHTML = (CKIND === 'bar' ? groupBarChart : lineChart)({ xs, series, yLabel: conf[0], fine: conf[1], height: 380 });
-  };
-  drawBig();
-  $$('#ckind button').forEach(b => b.onclick = () => { CKIND = b.dataset.k; VIEWS.table(); });
-  $$('#cwhat button').forEach(b => b.onclick = () => { CWHAT = b.dataset.w; VIEWS.table(); });
+    <div style="margin-top:8px">${trays().map((t, i) => `<span class="tcond"><i class="dot" style="background:${tcol(i)}"></i>쟁반${t.id}: ${esc(trayCond(t))}</span>`).join('')}</div></div>
+  ${[['root', '평균 뿌리 길이 (cm)', 'cm', 0.1, v => v == null ? null : v / 10, '가는 눈금 한 칸이 0.1cm(1mm)예요.'], ['germ', '누적 발아 개수', '개', 0, v => v, ''], ['rate', '발아율', '%', 0, v => v, '']].map(([k, title, unit, fine, f, note]) =>
+    `<div class="sec"><h3>${title}${note ? ` <small class="muted">${note}</small>` : ''}</h3><div class="chart-big">${(CKIND === 'bar' ? groupBarChart : lineChart)({ xs, series: ser(k).map(x => ({ ...x, ys: x.ys.map(f) })), yLabel: unit, fine, height: 380 })}</div></div>`).join('')}`;
+  $$('#ckind button').forEach(b => b.onclick = () => { CKIND = b.dataset.k; const y = scrollY; route(); scrollTo(0, y); });
   $('#csv').onclick = () => {
     const rows = [['일차', '날짜', ...cols.flatMap(c => trays().map(t => `${c[1]} 쟁반${t.id}`)), ...trays().flatMap(t => [1, 2, 3, 4, 5].map(k => `쟁반${t.id} 뿌리${k}(mm)`))]];
     ds.forEach(d => rows.push([dayNo(d), d, ...cols.flatMap(([c]) => trays().map(t => val(d, t.id, c) ?? '')), ...trays().flatMap(t => [0, 1, 2, 3, 4].map(k => (((DAYS[d].trays || {})[t.id] || {}).roots || [])[k] ?? ''))]));
@@ -469,7 +463,6 @@ VIEWS.analysis = function () {
   const st = trays().map(t => ({ t, s: trayStats(t.id) }));
   const bar = (k, unit) => barChart({ groups: st.map((x, i) => ({ name: '쟁반' + x.t.id, value: x.s[k], color: tcol(i) })), unit, height: 300, yMax: k === 'rate' ? 100 : null });
   const rootBar = groupBarChart({ xs: ['마지막 관찰'], series: st.map((x, i) => ({ name: '쟁반' + x.t.id, color: tcol(i), ys: [x.s.root == null ? null : x.s.root / 10] })), yLabel: 'cm', fine: 0.1, height: 340 });
-  const A = seedAnalysis(trays(), dayList().map(d => ({ n: dayNo(d), t: DAYS[d].trays || {} })));
   const wrote = ['rate', 'root', 'speed', 'concl'].every(k => filled(D.an[k]));
   V().innerHTML = `${head('05', '탐구 데이터 분석', '마지막 관찰까지의 값이 자동으로 계산돼요. 숫자를 보고 우리 말로 해석해요.')}
   <div class="sec"><div class="tbl-wrap"><table class="tbl">
@@ -485,12 +478,21 @@ VIEWS.analysis = function () {
     <label class="f">평균 뿌리 길이</label>${tx('an.root', '예: 마지막 날 평균 뿌리 길이는 쟁반A 28mm, 쟁반B 19mm였다.', 3)}
     <label class="f">일평균 생장 속도</label>${tx('an.speed', '예: 쟁반A는 하루에 약 3.5mm씩 자라 가장 빨랐다.', 3)}
     <label class="f">결론 (가설과 비교해요)</label>${tx('an.concl', `가설: ${D.design.hypoIf || '(조작 변인)'}이면, ${D.design.hypoThen || '(종속 변인)'} 것이다. → 결과는 가설과 같았나요? 무씨가 잘 발아되려면 어떤 조건이 필요할까요?`, 4)}</div>
-  <div class="sec" id="statSec"><h3>통계로 확인하기</h3>
-    ${wrote ? `<div class="muted small" style="margin-bottom:12px">우리가 본 차이가 정말 조건 때문일까요, 아니면 우연일까요? 통계로 확인해 봐요. p가 0.05보다 작으면 ‘우연으로 보기 어려운 차이’라고 해요.</div>
-      ${statsHTML(A)}
-      <label class="f">통계 결과를 보고 결론을 다시 생각해 봐요</label>${tx('an.stat', '예: 발아율 차이는 우연일 수도 있지만, 발아 속도와 뿌리 길이 차이는 우연으로 보기 어려웠다. 그래서 물의 양은 싹이 트는지보다 얼마나 빨리, 잘 자라는지에 더 큰 영향을 준다고 결론 내렸다.', 4)}`
-    : `<div class="lockcard"><b>분석 쓰기 네 칸을 모두 채우면 열려요</b><p class="muted small">발아율, 평균 뿌리 길이, 일평균 생장 속도, 결론을 먼저 우리 말로 써 보세요. 그다음 통계로 우리 결론이 맞는지 확인해요.</p></div>`}</div>`;
-  bind(V(), el => { if (/^an\.(rate|root|speed|concl)$/.test(el.dataset.k || '') && ['rate', 'root', 'speed', 'concl'].every(k => filled(D.an[k])) && !$('#statSec .stc')) { clearTimeout(VIEWS._u); VIEWS._u = setTimeout(() => { const y = scrollY; VIEWS.analysis(); scrollTo(0, y); toast('통계로 확인하기가 열렸어요.'); }, 900); } });
+  ${wrote ? '<a class="today-card" href="#stats"><div><div class="muted small">분석 쓰기를 마쳤어요</div><b>통계 분석으로 결론 확인하기</b></div><span class="go">→</span></a>' : '<div class="tip">분석 쓰기 네 칸을 모두 채우면 다음 메뉴 <b>통계 분석</b>이 열려요.</div>'}`;
+  bind(V(), el => { if (/^an\.(rate|root|speed|concl)$/.test(el.dataset.k || '') && ['rate', 'root', 'speed', 'concl'].every(k => filled(D.an[k])) && !$('#view .today-card')) { clearTimeout(VIEWS._u); VIEWS._u = setTimeout(() => { const y = scrollY; route(); scrollTo(0, y); toast('통계 분석 메뉴가 열렸어요.'); }, 900); } });
+};
+
+/* =====================================================================
+   통계 분석 (분석 쓰기를 마치면 열림)
+   ===================================================================== */
+VIEWS.stats = function () {
+  const wrote = ['rate', 'root', 'speed', 'concl'].every(k => filled(D.an[k]));
+  const A = seedAnalysis(trays(), dayList().map(d => ({ n: dayNo(d), t: DAYS[d].trays || {} })));
+  V().innerHTML = `${head('08', '통계 분석', '우리가 본 차이가 정말 조건 때문일까요, 아니면 우연일까요? 통계로 확인해 봐요.')}
+  ${wrote ? `<div class="sec"><div class="tip" style="margin-top:0">p가 0.05보다 작으면 <b>우연으로 보기 어려운 차이</b>라고 해요. 숫자는 ‘자세히 보기’를 누르면 볼 수 있어요.</div>${statsHTML(A)}</div>
+    <div class="sec"><h3>통계 결과를 보고 결론을 다시 생각해 봐요</h3>${tx('an.stat', '예: 발아율 차이는 우연일 수도 있지만, 발아 속도와 뿌리 길이 차이는 우연으로 보기 어려웠다. 그래서 물의 양은 싹이 트는지보다 얼마나 빨리, 잘 자라는지에 더 큰 영향을 준다고 결론 내렸다.', 5)}</div>`
+  : `<div class="lockcard"><b>탐구 데이터 분석의 분석 쓰기 네 칸을 모두 채우면 열려요</b><p class="muted small">발아율, 평균 뿌리 길이, 일평균 생장 속도, 결론을 먼저 우리 말로 써 보세요. 그다음 통계로 우리 결론이 맞는지 확인해요.</p><a class="btn pri" href="#analysis">분석 쓰러 가기</a></div>`}`;
+  bind();
 };
 
 /* =====================================================================
