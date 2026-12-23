@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>교사 · 싹틔움 무씨 발아 관찰하기</title>
-<link rel="stylesheet" href="app.css?v=21">
+<link rel="stylesheet" href="app.css?v=22">
 <style>
   .slips{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
   .slip{border:1.5px dashed #a3abc0;border-radius:12px;padding:14px;display:grid;grid-template-columns:1fr 110px;gap:10px;background:#fff;break-inside:avoid}
@@ -34,9 +34,9 @@
   <div id="view"></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-<script src="config.js?v=21"></script>
-<script src="common.js?v=21"></script>
-<script src="sample.js?v=21"></script>
+<script src="config.js?v=22"></script>
+<script src="common.js?v=22"></script>
+<script src="sample.js?v=22"></script>
 <script>
 const BASE = location.origin + location.pathname.replace(/[^/]*$/, '');
 let OV, REPS = null;
@@ -77,6 +77,7 @@ const empty = msg => `<div class="card"><p class="muted">${msg}</p></div>`;
 
 /* ---------- 활동지 데이터 읽기 ---------- */
 const PNAME = { mean: 'p값이 무슨 뜻일까?', compare: '세 결과가 왜 다를까?', why: '과학적 까닭 찾기', check: '우리 결론 점검하기', next: '한계와 다음 실험' };
+const RNAME = { guide: '활동 안내', team: '팀 구성 및 역할', theory: '이론적 배경', design: '탐구 설계', journal: '관찰 일지', table: '누적 관찰 기록표', analysis: '탐구 데이터 분석', stats: '통계 분석', grow: '화분 옮기기·성장 기록' };
 const EXPN = { 1: '물의 양', 2: '빛의 유무', 3: '온도', 4: '빛의 색(백색)', 5: '빛의 색(녹색)', 6: 'pH', 7: '염분' };
 const TCOL = ['#2563eb', '#0ea5e9', '#1e3a8a', '#60a5fa', '#6366f1', '#0891b2'];
 const pj = (s, d) => { try { const v = JSON.parse(s); return v ?? d; } catch (e) { return d; } };
@@ -85,6 +86,7 @@ function parse(g) {
   const R = g.data || {}, o = { team: pj(R.team, {}), design: pj(R.design, {}), an: pj(R.an, {}), grow: pj(R.grow, {}), ai: pj(R.ai, {}), days: {} };
   Object.keys(R).forEach(k => { const m = k.match(/^d_(\d{4})(\d{2})(\d{2})$/); if (m) o.days[`${m[1]}-${m[2]}-${m[3]}`] = pj(R[k], {}); });
   o.gm = {}; Object.keys(R).forEach(k => { const m = k.match(/^gm_(\d+)$/); if (m) o.gm[m[1]] = pj(R[k], {}); });
+  o.rf = {}; Object.keys(R).forEach(k => { const m = k.match(/^rf_([a-z]+)_(\d+)$/); if (m && String(R[k]).trim()) (o.rf[m[1]] ||= {})[m[2]] = String(R[k]); });
   o.trays = o.design.trays || [];
   o.dl = Object.keys(o.days).filter(d => Object.values(o.days[d].trays || {}).some(t => t && (t.germ != null || t.root != null || t.shoot != null))).sort();
   o.start = o.design.start || o.dl[0];
@@ -160,6 +162,9 @@ async function sheetView() {
     <tr><th>대화 링크</th><td>${/^https?:\/\/\S+$/.test(o.an.aiLink || '') ? `<a href="${esc(o.an.aiLink)}" target="_blank" rel="noopener noreferrer">${esc(o.an.aiLink)}</a>` : val(o.an.aiLink)}</td></tr></table></div>
   <div class="card"><h3 style="margin-top:0">화분 옮기기 · 성장 기록</h3><p>옮긴 날 ${val(o.grow.moved)} · ${val(o.grow.what)}</p><p class="small">${para(o.grow.note)}</p>
     ${growBlock(o, T, ph)}</div>
+  <div class="card"><h3 style="margin-top:0">활동 사진 · 생각하고 느낀 점</h3>${Object.keys(RNAME).map(r => { const P = ph.filter(p => p.cond_id === 'R' + r.slice(0, 11)), F = o.rf[r] || {}; if (!P.length && !Object.keys(F).length) return '';
+      return `<h4 style="margin:14px 0 6px">${RNAME[r]}</h4>${P.length ? `<div class="gallery">${P.map(p => `<div class="ph" data-src="${esc(p.url)}" data-cap="${esc(fmtDate(p.date) + ' · ' + RNAME[r])}"><img src="${esc(p.url)}" loading="lazy" alt=""><div class="cap">${esc(fmtDate(p.date))}</div></div>`).join('')}</div>` : ''}
+        ${Object.keys(F).length ? `<table class="kvt">${Object.keys(F).sort().map(i => `<tr><th>${esc(((T.members || [])[i] || {}).name || '모둠원 ' + (+i + 1))}</th><td>${para(F[i])}</td></tr>`).join('')}</table>` : ''}`; }).join('') || '<p class="muted">아직 없어요.</p>'}</div>
   <div class="card"><h3 style="margin-top:0">사진 <span class="muted small">${ph.length}장</span></h3><div class="gallery">${ph.map(p => `<div class="ph" data-src="${esc(p.url)}" data-cap="${esc(fmtDate(p.date) + ' · ' + (p.cond_name || ''))}"><img src="${esc(p.url)}" loading="lazy" alt=""><div class="cap">${esc(fmtDate(p.date))} ${esc(p.cond_name || '')}</div></div>`).join('') || '<p class="muted">사진이 없어요.</p>'}</div></div>`;
   $('#gSel').onchange = e => location.hash = 'sheet?g=' + e.target.value;
   $('#prt').onclick = () => { $$('#view details').forEach(d => d.open = true); print(); };
@@ -321,7 +326,7 @@ async function photosView() {
   const days = [...new Set(ph.map(p => p.day).filter(v => v != null))].sort((a, b) => a - b), trays = [...new Set(ph.map(p => p.tray).filter(Boolean))].sort();
   const list = ph.filter(p => (!PF.g || String(p.group_id) === PF.g) && (!PF.day || String(p.day) === PF.day) && (!PF.tray || p.tray === PF.tray))
     .sort((a, b) => (a.day ?? 999) - (b.day ?? 999) || String(a.nickname).localeCompare(b.nickname) || a.tray.localeCompare(b.tray));
-  const tn = t => t === 'P' ? '화분' : /^P\d+$/.test(t) ? '화분' + t.slice(1) : '쟁반' + t, cap = p => /^P/.test(p.tray) ? `${p.nickname} · ${fmtDate(p.date)} · ${p.cond_name || tn(p.tray)}` : `${p.nickname} · ${p.day != null ? p.day + '일차' : fmtDate(p.date)} · ${tn(p.tray)}${P[p.group_id] ? ' (' + ((P[p.group_id].trays.find(t => t.id === p.tray) || {}).cond || '') + ')' : ''}`;
+  const tn = t => t === 'P' ? '화분' : /^P\d+$/.test(t) ? '화분' + t.slice(1) : /^R/.test(t) ? '활동·' + (Object.entries(RNAME).find(([k]) => 'R' + k.slice(0, 11) === t) || [, '사진'])[1] : '쟁반' + t, cap = p => /^[PR]/.test(p.tray) ? `${p.nickname} · ${fmtDate(p.date)} · ${p.cond_name || tn(p.tray)}` : `${p.nickname} · ${p.day != null ? p.day + '일차' : fmtDate(p.date)} · ${tn(p.tray)}${P[p.group_id] ? ' (' + ((P[p.group_id].trays.find(t => t.id === p.tray) || {}).cond || '') + ')' : ''}`;
   const groupBy = PF.g ? (p => p.day != null ? p.day + '일차' : fmtDate(p.date)) : (p => p.nickname);
   const sec = {}; list.forEach(p => (sec[groupBy(p)] ||= []).push(p));
   const sel = (id, label, opts, v) => `<label class="f" style="margin:0">${label}</label><select class="in" id="${id}" style="max-width:200px"><option value="">전체</option>${opts.map(([k, t]) => `<option value="${esc(k)}" ${String(k) === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;

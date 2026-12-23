@@ -53,6 +53,7 @@ function loadDoc() {
   DAYS = {};
   Object.keys(R).forEach(k => { const m = k.match(/^d_(\d{4})(\d{2})(\d{2})$/); if (m) DAYS[`${m[1]}-${m[2]}-${m[3]}`] = pj(R[k], {}); });
   D.gm = {}; Object.keys(R).forEach(k => { const m = k.match(/^gm_(\d+)$/); if (m) D.gm[m[1]] = pj(R[k], {}); });
+  D.rf = {}; Object.keys(R).forEach(k => { if (/^rf_[a-z]+_\d+$/.test(k)) D.rf[k] = String(R[k]); });
   ensureDoc();
   SAVED = docData();
 }
@@ -72,6 +73,7 @@ function docData() {
   const o = { team: JSON.stringify(D.team), design: JSON.stringify(D.design), an: JSON.stringify(D.an), grow: JSON.stringify(D.grow), ai: JSON.stringify(D.ai) };
   Object.entries(DAYS).forEach(([d, v]) => { o[dkey(d)] = JSON.stringify(v); });
   Object.entries(D.gm || {}).forEach(([i, v]) => { o['gm_' + i] = JSON.stringify(v); });
+  Object.entries(D.rf || {}).forEach(([k, v]) => { o[k] = v; });
   return o;
 }
 
@@ -183,7 +185,35 @@ const head = (no, title, lead = '', acts = '') => `<div class="phead"><div><div 
 /* ---------------- 시작 ---------------- */
 const realApi = api;
 api = async function (path, opt = {}) { return SAMPLE_MODE ? sampleApi(path, opt) : realApi(path, opt); };
+/* 페이지마다 활동 사진 · 생각하고 느낀 점 */
+const RPAGES = ['guide', 'team', 'theory', 'design', 'journal', 'table', 'analysis', 'stats', 'grow'];
+const rcid = r => 'R' + r.slice(0, 11);
+function reflHTML(r) {
+  const mem = D.team.members.map((m, i) => i).filter(i => filled(D.team.members[i].name) || i < 3), me = getMe();
+  const ph = PHOTOS.filter(p => p.cond_id === rcid(r));
+  return `<div class="sec reflsec"><h3>활동 사진 · 생각하고 느낀 점</h3>
+    <div class="row"><label class="btn upl">활동 사진 올리기<input type="file" accept="image/*" id="rfUp" hidden></label><span class="muted small">활동하는 모습이나 결과물을 찍어 올려요. 얼굴이 나오지 않게 찍어요.</span></div>
+    <div class="phs" style="margin-top:10px">${ph.map(p => `<div class="ph"><img src="${esc(p.url)}" alt="" data-src="${esc(p.url)}"><span>${esc((p.date || '').slice(5))}</span><button class="phdel" data-rdel="${p.id}" aria-label="삭제">×</button></div>`).join('') || '<span class="muted small">아직 사진이 없어요.</span>'}</div>
+    <div class="rfgrid">${mem.map(i => `<div class="rf ${String(i) === me ? 'mine' : ''}"><label class="f"><i style="background:${PCOL[i % PCOL.length]}"></i>${esc(memName(i))}의 생각과 느낌</label>
+      <textarea class="in" rows="3" data-rf="rf_${r}_${i}" placeholder="이 활동을 하며 새로 알게 된 것, 궁금한 것, 어려웠던 점, 느낀 점을 써요.">${esc(D.rf['rf_' + r + '_' + i] || '')}</textarea></div>`).join('')}</div>
+    <div class="muted small">모둠원마다 자기 칸에 써요. 동시에 써도 서로 지워지지 않아요.</div></div>`;
+}
+function appendExtras(r) {
+  $$('#view .reflsec, #view .pager').forEach(e => e.remove());
+  if (RPAGES.includes(r)) {
+    V().insertAdjacentHTML('beforeend', reflHTML(r));
+    $$('#view [data-rf]').forEach(t => t.addEventListener('input', () => { D.rf[t.dataset.rf] = t.value; dirty(); }));
+    $$('#view .reflsec .ph img').forEach(i => i.onclick = () => lightbox(i.dataset.src, ''));
+    $$('#view [data-rdel]').forEach(b => b.onclick = async () => { if (!confirm('이 사진을 지울까요?')) return; try { await api('/api/photos/' + b.dataset.rdel, { method: 'DELETE' }); PHOTOS = PHOTOS.filter(p => String(p.id) !== b.dataset.rdel); appendExtras(r); } catch (e) { toast(e.message); } });
+    $('#rfUp').onchange = async e => { const f = e.target.files[0]; if (!f) return; toast('사진을 올리는 중…');
+      try { PHOTOS.unshift(await api('/api/photos', { method: 'POST', body: { data: await toDataURL(await shrinkImage(f)), date: todayKST(), cond_id: rcid(r), cond_name: '활동·' + TITLE[r], caption: TITLE[r] } })); toast('사진을 올렸어요.'); appendExtras(r); } catch (er) { toast(er.message); } };
+  }
+  if (FLOW.includes(r)) V().insertAdjacentHTML('beforeend', pager(r));
+}
+let WRAPPED = false;
+function wrapViews() { if (WRAPPED) return; WRAPPED = true; Object.keys(VIEWS).forEach(r => { const f = VIEWS[r]; VIEWS[r] = function () { const out = f.apply(this, arguments); appendExtras(r); return out; }; }); }
 async function boot() {
+  wrapViews();
   const wantSample = new URLSearchParams(location.search).get('sample') === '1' || sessionStorage.getItem('ssak_sample') === '1';
   let real = null, authed = false;
   if (localStorage.getItem('ssak_token')) {
@@ -207,13 +237,12 @@ async function boot() {
   window.onhashchange = route; route();
 }
 const VIEWS = {};
-function route_pager() { const r = (location.hash || '#home').slice(1).split('?')[0]; const pg = $('#view .pager'); if (pg) pg.remove(); if (FLOW.includes(r)) V().insertAdjacentHTML('beforeend', pager(r)); }
+function route_pager() { appendExtras((location.hash || '#home').slice(1).split('?')[0]); }
 function route() {
   const r = (location.hash || '#home').slice(1).split('?')[0];
   const fn = VIEWS[r] ? r : 'home';
   toggleMega(false); shell(fn); VIEWS[fn]();
   if (SAMPLE_MODE) V().insertAdjacentHTML('afterbegin', '<div class="sample-bar"><b>샘플 보기</b> · 완성된 예시 모둠(새싹연구소)의 활동지예요. 고쳐 볼 수는 있지만 저장되지 않아요. 위쪽 ‘샘플 보기’ 체크를 풀면 우리 모둠으로 돌아가요.</div>');
-  if (FLOW.includes(fn)) V().insertAdjacentHTML('beforeend', pager(fn));
   scrollTo(0, 0);
 }
 
@@ -248,7 +277,7 @@ function statusHTML() {
     <div class="sx"><div class="sx-h"><b>무씨 관찰 현황</b>${last ? `<span class="sx-pct">${lastN}일차</span>` : ''}</div>
       ${last ? `<p class="sx-p"><b>${lastN}일차</b> ${fmtDate(last)}까지 관찰했어요. 기록한 날은 <b>${ds.length}일</b>이에요.${miss.length ? `<br><span class="muted small">기록이 없는 날: ${miss.map(n => n + '일차').join(', ')}</span>` : ''}</p>
         <table class="tbl small sx-t"><tr><th class="l">쟁반</th><th>발아</th><th>뿌리</th><th>줄기</th></tr>${trays().map((t, i) => { const v = lv[t.id] || {}; return `<tr><td class="l"><i class="dot" style="background:${tcol(i)}"></i>${t.id} <span class="muted">${esc(t.cond || '')}</span></td><td>${v.germ != null ? `${v.germ}/${v.seeds ?? t.seeds}` : '–'}</td><td>${v.root != null ? v.root + 'mm' : '–'}</td><td>${v.shoot != null ? v.shoot + 'mm' : '–'}</td></tr>`; }).join('')}</table>
-        <div class="muted small">마지막 관찰 날의 값이에요. 사진 ${PHOTOS.filter(p => !isPot(p)).length}장${PHOTOS.some(isPot) ? ` · 화분 사진 ${PHOTOS.filter(isPot).length}장` : ''}</div>`
+        <div class="muted small">마지막 관찰 날의 값이에요. 사진 ${PHOTOS.filter(p => /^[A-F]$/.test(p.cond_id || '')).length}장${PHOTOS.some(isPot) ? ` · 화분 사진 ${PHOTOS.filter(isPot).length}장` : ''}</div>`
       : `<p class="sx-p muted">아직 관찰 기록이 없어요. ${done('design') ? '<a href="#journal">관찰 일지</a>에서 첫 기록을 남겨 보세요.' : '<a href="#design">탐구 설계</a>를 먼저 마쳐 주세요.'}</p>`}</div></div>`;
 }
 VIEWS.home = function () {
