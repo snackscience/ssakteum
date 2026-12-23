@@ -323,9 +323,9 @@ function seedAnalysis(trays, recs) {
       if (t50 == null && g >= seeds / 2) t50 = r.n; });
     const mgt = times.length ? ST.mean(times) : null;
     // 뿌리 개체값: 마지막으로 2개 이상 잰 날
-    let roots = [], rootDay = null;
-    [...recs].reverse().some(r => { const v = r.t[t.id]; const a = (v?.roots || []).filter(x => x != null && x !== '' && isFinite(x)).map(Number); if (a.length >= 2) { roots = a; rootDay = r.n; return true; } return false; });
-    out.trays.push({ id: t.id, cond: t.cond, seeds, germ: prev, rate: seeds ? prev / seeds * 100 : null, times, t50, mgt, last, roots, rootDay });
+    const lastVals = key => { let a = [], day = null; [...recs].reverse().some(r => { const v = r.t[t.id]; const x = (v?.[key] || []).filter(x => x != null && x !== '' && isFinite(x)).map(Number); if (x.length >= 2) { a = x; day = r.n; return true; } return false; }); return [a, day]; };
+    const [roots, rootDay] = lastVals('roots'), [shoots, shootDay] = lastVals('shoots');
+    out.trays.push({ id: t.id, cond: t.cond, seeds, germ: prev, rate: seeds ? prev / seeds * 100 : null, times, t50, mgt, last, roots, rootDay, shoots, shootDay });
   });
   const T = out.trays; if (!out.ok) return out;
   // 발아율
@@ -339,12 +339,11 @@ function seedAnalysis(trays, recs) {
       pairs: pairs.map(([a, b]) => ({ a: a.id, b: b.id, p: ST.logrank([{ times: a.times, n: a.seeds }, { times: b.times, n: b.seeds }]).p })) };
     out.speed.p = out.speed.all.p;
   }
-  // 뿌리 길이
-  if (T.every(x => x.roots.length >= 2)) {
-    out.root = { pairs: pairs.map(([a, b]) => ({ a: a.id, b: b.id, ...ST.welch(a.roots, b.roots) })) };
-    out.root.all = T.length > 2 ? ST.anova(T.map(x => x.roots)) : null;
-    out.root.p = T.length > 2 ? out.root.all.p : out.root.pairs[0].p;
-  }
+  // 뿌리 길이 · 줄기 길이
+  [['root', 'roots'], ['shoot', 'shoots']].forEach(([o, k]) => { if (!T.every(x => x[k].length >= 2)) return;
+    out[o] = { pairs: pairs.map(([a, b]) => ({ a: a.id, b: b.id, ...ST.welch(a[k], b[k]) })) };
+    out[o].all = T.length > 2 ? ST.anova(T.map(x => x[k])) : null;
+    out[o].p = T.length > 2 ? out[o].all.p : out[o].pairs[0].p; });
   return out;
 }
 const pTxt = p => p == null ? '–' : p < .001 ? 'p < 0.001' : 'p = ' + p.toFixed(3);
@@ -362,10 +361,12 @@ function statsHTML(A, { teacher = false } = {}) {
   h += card(2, '발아 속도 차이', '어느 쟁반이 더 빨리 싹 텄을까?',
     `<div class="stc-row">${T.map(x => `<span><b>쟁반${x.id}</b> 절반 발아 ${x.t50 ? x.t50 + '일차' : '아직'} <small>· 평균 ${f1(x.mgt)}일</small></span>`).join('')}</div>`, A.speed?.p,
     A.speed ? `<p>로그순위 검정: χ² = ${fx(A.speed.all.x, 2)}, 자유도 ${A.speed.all.df}, ${pTxt(A.speed.all.p)}</p>${pr(A.speed.pairs)}<p class="muted small">씨앗 하나하나가 며칠째에 싹 텄는지를 모아 쟁반끼리 비교해요. 최종 발아율이 같아도 속도 차이를 알 수 있어요.</p>` : '<p class="muted">관찰 기록이 더 필요해요.</p>');
-  h += card(3, '뿌리 길이 차이', '쟁반마다 뿌리 길이가 정말 다를까?',
-    T.every(x => x.roots.length >= 2) ? `<div class="stc-row">${T.map(x => `<span><b>쟁반${x.id}</b> 평균 ${f1(ST.mean(x.roots))}mm <small>(${x.roots.length}개 · ${x.rootDay}일차)</small></span>`).join('')}</div>` : '<p class="muted small">관찰 일지에서 쟁반마다 씨앗 5개의 뿌리 길이를 따로 적으면 비교할 수 있어요.</p>', A.root?.p,
-    A.root ? `${A.root.all ? `<p>일원분산분석: F(${A.root.all.d1}, ${A.root.all.d2}) = ${fx(A.root.all.F, 2)}, ${pTxt(A.root.all.p)}, η² = ${fx(A.root.all.eta, 2)}</p>` : `<p>t검정(Welch): t = ${fx(A.root.pairs[0].t, 2)}, 자유도 ${fx(A.root.pairs[0].df, 1)}, ${pTxt(A.root.pairs[0].p)}, 효과 크기 d = ${fx(A.root.pairs[0].d, 2)}</p>`}${pr(A.root.pairs)}
-      <p class="muted small">효과 크기 d가 0.8보다 크면 차이가 큰 편이에요.</p>` : '<p class="muted">개체별 뿌리 길이가 필요해요.</p>');
+  const lenCard = (no, o, k, dayK, name) => card(no, `${name} 차이`, `쟁반마다 ${name}가 정말 다를까?`,
+    T.every(x => x[k].length >= 2) ? `<div class="stc-row">${T.map(x => `<span><b>쟁반${x.id}</b> 평균 ${f1(ST.mean(x[k]))}mm <small>(${x[k].length}개 · ${x[dayK]}일차)</small></span>`).join('')}</div>` : `<p class="muted small">관찰 일지에서 쟁반마다 씨앗 5개의 ${name}를 따로 적으면 비교할 수 있어요.</p>`, A[o]?.p,
+    A[o] ? `${A[o].all ? `<p>일원분산분석: F(${A[o].all.d1}, ${A[o].all.d2}) = ${fx(A[o].all.F, 2)}, ${pTxt(A[o].all.p)}, η² = ${fx(A[o].all.eta, 2)}</p>` : `<p>t검정(Welch): t = ${fx(A[o].pairs[0].t, 2)}, 자유도 ${fx(A[o].pairs[0].df, 1)}, ${pTxt(A[o].pairs[0].p)}, 효과 크기 d = ${fx(A[o].pairs[0].d, 2)}</p>`}${pr(A[o].pairs)}
+      <p class="muted small">효과 크기 d가 0.8보다 크면 차이가 큰 편이에요.</p>` : `<p class="muted">개체별 ${name}가 필요해요.</p>`);
+  h += lenCard(3, 'root', 'roots', 'rootDay', '뿌리 길이');
+  h += lenCard(4, 'shoot', 'shoots', 'shootDay', '줄기 길이');
   return h;
 }
 

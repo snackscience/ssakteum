@@ -655,3 +655,7 @@ ul.cauls,ol.safe{margin:0;padding-left:20px;line-height:1.85;font-size:14px}
 .pst{background:var(--pri);color:#fff;border-radius:6px;padding:1px 7px;margin-right:4px;font-size:11.5px}
 .submitbar{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 16px;box-shadow:0 8px 24px rgba(15,30,61,.1);margin:4px 0 16px}
 .submitbar .sb-msg{flex:1;min-width:220px}
+.roots5{grid-template-columns:repeat(5,minmax(42px,1fr));gap:3px}
+.roots5 .in{padding:7px 2px;font-size:13.5px;-moz-appearance:textfield;appearance:textfield}
+.roots5 .in::-webkit-inner-spin-button,.roots5 .in::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.tbl.jt td:has(.roots5){min-width:236px}.tbl.jt th.l{min-width:140px;white-space:normal}

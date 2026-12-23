@@ -6,9 +6,9 @@ function buildSample() {
   const add = n => { const t = new Date(start + 'T12:00:00'); t.setDate(t.getDate() + n); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
   const days = [1, 2, 3, 4, 7, 8, 9, 10, 11]; // 1일차부터 (주말 5·6일차는 관찰 못 함)
   const T = {
-    A: { cond: '물 5mL (적게)', germ: [0, 3, 8, 11, 14, 14, 15, 15, 15], root: [null, 2.4, 4.1, 6.0, 9.8, 11.0, 12.1, 13.0, 13.6], water: 5 },
-    B: { cond: '물 15mL (알맞게)', germ: [0, 7, 14, 17, 19, 19, 19, 19, 19], root: [null, 3.1, 6.2, 9.5, 17.8, 20.6, 23.4, 26.0, 28.2], water: 15 },
-    C: { cond: '물 40mL (많이·잠김)', germ: [0, 2, 5, 7, 10, 11, 12, 12, 12], root: [null, 2.2, 3.0, 4.2, 6.6, 7.4, 8.1, 8.6, 9.0], water: 40 },
+    A: { cond: '물 5mL (적게)', germ: [0, 3, 8, 11, 14, 14, 15, 15, 15], root: [null, 2.4, 4.1, 6.0, 9.8, 11.0, 12.1, 13.0, 13.6], shoot: [null, null, 1.1, 2.3, 6.0, 7.4, 8.6, 9.5, 10.1], water: 5 },
+    B: { cond: '물 15mL (알맞게)', germ: [0, 7, 14, 17, 19, 19, 19, 19, 19], root: [null, 3.1, 6.2, 9.5, 17.8, 20.6, 23.4, 26.0, 28.2], shoot: [null, null, 1.7, 3.8, 10.4, 13.1, 15.2, 16.9, 18.3], water: 15 },
+    C: { cond: '물 40mL (많이·잠김)', germ: [0, 2, 5, 7, 10, 11, 12, 12, 12], root: [null, 2.2, 3.0, 4.2, 6.6, 7.4, 8.1, 8.6, 9.0], shoot: [null, null, null, 0.9, 2.8, 3.6, 4.3, 4.8, 5.1], water: 40 },
   };
   const obs = {
     A: ['씨앗이 조금 부풀었다', '하얀 어린뿌리가 2~3mm 나왔다', '뿌리털이 솜털처럼 보인다', '가장자리 탈지면이 말라 뿌리가 짧다', '떡잎이 벌어지기 시작', '떡잎이 연두색', '뿌리 끝이 갈색으로 마름', '줄기가 가늘다', '떡잎 일부가 시듦'],
@@ -41,7 +41,7 @@ function buildSample() {
       submitted: '2026-12-12T10:20',
       rate: '마지막 날 발아율은 쟁반B(물 15mL)가 95%로 가장 높았고, 쟁반A(5mL) 75%, 쟁반C(40mL) 60% 순이었다. 쟁반B는 2일차부터 다른 쟁반보다 빨리 늘었다.',
       root: '마지막 날 평균 뿌리 길이는 쟁반B 24.8mm, 쟁반A 13.9mm, 쟁반C 9.5mm였다. 쟁반C는 물에 잠겨 뿌리가 거의 자라지 않았다.',
-      speed: '일평균 생장 속도는 쟁반B가 약 2.5mm/일로 가장 빨랐고, 쟁반C는 약 0.8mm/일로 가장 느렸다.',
+      shoot: '마지막 날 평균 줄기 길이는 쟁반B가 가장 길었고 쟁반C가 가장 짧았다. 쟁반C는 떡잎이 작고 노르스름했고 줄기도 가늘었다.',
       concl: '가설대로 물이 너무 적거나 너무 많을 때 발아율이 낮았다. 물이 적으면 씨앗이 물을 충분히 흡수하지 못하고, 물에 잠기면 산소가 부족해 호흡을 못 하기 때문이라고 생각한다. 무씨가 잘 발아되려면 탈지면이 촉촉하되 씨앗이 잠기지 않을 만큼의 물이 필요하다.',
       aiUse: '로그순위 검정은 씨앗 하나하나가 싹 튼 날을 모아서 비교하는 방법이라는 설명이 도움이 됐다. 쟁반이 조건마다 하나씩이라 다른 모둠의 같은 실험과 비교해 봐야 한다는 점도 결론의 한계에 넣었다.',
       aiDrop: '씨앗을 100개 이상으로 늘리라는 말은 쟁반 크기와 시간 때문에 할 수 없어서 뺐다. 습도를 재라는 말은 우리 실험의 조작 변인과 관계가 적어서 뺐다.',
@@ -59,7 +59,9 @@ function buildSample() {
     Object.entries(T).forEach(([id, t]) => {
       const rt = t.root[k], roots = rt == null ? [null, null, null, null, null] : [0, 1, 2, 3, 4].map(j => Math.max(0.5, Math.round((rt + (((j * 37 + id.charCodeAt(0) * 3) % 9) - 4) * rt * 0.06) * 10) / 10));
       const avg = rt == null ? null : Math.round(roots.reduce((a, b) => a + b, 0) / 5 * 10) / 10;
-      trays[id] = { roots, temp: temps[k], water: k === 3 && id !== 'C' ? t.water + 2 : (k === 0 ? t.water : (id === 'C' ? 10 : Math.round(t.water / 2))), seeds: 20, germ: t.germ[k], root: avg,
+      const sv = t.shoot[k], shoots = sv == null ? [null, null, null, null, null] : [0, 1, 2, 3, 4].map(j => Math.max(0.3, Math.round((sv + (((j * 53 + id.charCodeAt(0) * 7) % 9) - 4) * sv * 0.07) * 10) / 10));
+      const savg = sv == null ? null : Math.round(shoots.reduce((a, b) => a + b, 0) / 5 * 10) / 10;
+      trays[id] = { roots, shoots, shoot: savg, temp: temps[k], water: k === 3 && id !== 'C' ? t.water + 2 : (k === 0 ? t.water : (id === 'C' ? 10 : Math.round(t.water / 2))), seeds: 20, germ: t.germ[k], root: avg,
         seed: obs[id][k], stem: k >= 3 ? (id === 'C' ? '떡잎이 작고 연함' : '떡잎이 벌어짐') : '미발생', etc: id === 'C' && k >= 4 ? '흰 곰팡이 조금' : (k >= 4 ? '떡잎 초록색' : '특이 사항 없음') };
       if ([1, 3, 4, 8].includes(k)) photos.push({ id: pid++, date, cond_id: id, cond_name: '쟁반' + id, url: traySVG(id, t, k), caption: `${n}일차 쟁반${id}` });
     });
@@ -107,21 +109,22 @@ function buildTeacherSample() {
   const start = '2026-12-01', days = [1, 2, 3, 4, 7, 8, 9, 10, 11];
   const add = n => { const t = new Date(start + 'T12:00:00'); t.setDate(t.getDate() + n); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
   const names = [['하늘', '바다', '솔'], ['민지', '준호', '서연'], ['도윤', '하은', '지호'], ['예린', '시우', '유나'], ['건우', '수아', '태민'], ['다온', '로운', '채윤'], ['이안', '서진', '나은']];
-  // [모둠, 번호, 실험, 주제, 쟁반들[조건, 최종 발아 수, 절반 발아일, 최종 뿌리(mm)], 활동 진행 정도]
+  // [모둠, 번호, 실험, 주제, 쟁반들[조건, 최종 발아 수, 절반 발아일, 최종 뿌리(mm), 최종 줄기(mm)], 활동 진행 정도]
   const G = [
-    ['새싹연구소', 1, 1, '물의 양에 따른 무씨의 발아와 뿌리 생장', [['물 5mL (적게)', 15, 3.4, 13.9], ['물 15mL (알맞게)', 19, 2.4, 24.8], ['물 40mL (많이·잠김)', 12, 4.6, 9.5]], 3],
-    ['물방울', 2, 1, '물을 얼마나 주어야 무씨가 잘 자랄까', [['물 10mL', 18, 2.9, 18.2], ['물 20mL', 19, 2.6, 22.6], ['물 35mL (잠김)', 11, 4.9, 8.1]], 3],
-    ['햇살조', 3, 2, '빛이 있을 때와 없을 때 무씨의 발아와 생장', [['빛 있음 (창가)', 18, 2.8, 19.5], ['빛 없음 (상자)', 19, 2.7, 27.4]], 3],
-    ['어둠탐험대', 4, 2, '빛을 가리면 무씨가 더 길게 자랄까', [['빛 있음', 17, 3.0, 18.7], ['빛 없음', 18, 2.9, 25.9]], 2],
-    ['산성비', 5, 6, 'pH에 따른 무씨의 발아', [['증류수 (pH 7)', 19, 2.6, 23.1], ['묽은 식초 (pH 5)', 16, 3.3, 15.2], ['식초 (pH 3)', 6, 5.8, 4.3]], 3],
-    ['짠물조', 6, 7, '소금물 농도가 무씨 발아에 미치는 영향', [['증류수', 19, 2.5, 24.0], ['소금물 0.5%', 15, 3.6, 12.4], ['소금물 1%', 7, 5.5, 5.1]], 2],
-    ['온도계', 7, 3, '온도에 따른 무씨의 발아 속도', [['교실 (약 20℃)', 18, 2.7, 21.3], ['복도 (약 12℃)', 17, 4.4, 10.6]], 1],
+    ['새싹연구소', 1, 1, '물의 양에 따른 무씨의 발아와 뿌리 생장', [['물 5mL (적게)', 15, 3.4, 13.9, 10.1], ['물 15mL (알맞게)', 19, 2.4, 24.8, 18.3], ['물 40mL (많이·잠김)', 12, 4.6, 9.5, 5.1]], 3],
+    ['물방울', 2, 1, '물을 얼마나 주어야 무씨가 잘 자랄까', [['물 10mL', 18, 2.9, 18.2, 14.0], ['물 20mL', 19, 2.6, 22.6, 17.2], ['물 35mL (잠김)', 11, 4.9, 8.1, 6.0]], 3],
+    ['햇살조', 3, 2, '빛이 있을 때와 없을 때 무씨의 발아와 생장', [['빛 있음 (창가)', 18, 2.8, 19.5, 12.5], ['빛 없음 (상자)', 19, 2.7, 27.4, 31.8]], 3],
+    ['어둠탐험대', 4, 2, '빛을 가리면 무씨가 더 길게 자랄까', [['빛 있음', 17, 3.0, 18.7, 11.9], ['빛 없음', 18, 2.9, 25.9, 29.6]], 2],
+    ['산성비', 5, 6, 'pH에 따른 무씨의 발아', [['증류수 (pH 7)', 19, 2.6, 23.1, 16.8], ['묽은 식초 (pH 5)', 16, 3.3, 15.2, 10.2], ['식초 (pH 3)', 6, 5.8, 4.3, 2.9]], 3],
+    ['짠물조', 6, 7, '소금물 농도가 무씨 발아에 미치는 영향', [['증류수', 19, 2.5, 24.0, 17.5], ['소금물 0.5%', 15, 3.6, 12.4, 8.6], ['소금물 1%', 7, 5.5, 5.1, 3.0]], 2],
+    ['온도계', 7, 3, '온도에 따른 무씨의 발아 속도', [['교실 (약 20℃)', 18, 2.7, 21.3, 15.1], ['복도 (약 12℃)', 17, 4.4, 10.6, 7.2]], 1],
   ];
   const groups = [], reports = [], photos = []; let pid = 1;
   G.forEach(([nick, no, exp, topic, T, prog], gi) => {
     let sd = gi * 131 + 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
     const trays = T.map((t, i) => ({ id: 'ABCDEF'[i], cond: t[0], seeds: 20 }));
-    const series = T.map(([, fin, t50, root]) => ({
+    const series = T.map(([, fin, t50, root, stem]) => ({
+      shoot: days.map(n => n < 3 ? null : Math.round(stem * Math.min(1, (n - 2.3) / 8.7) ** 1.2 * 10) / 10),
       germ: days.map(n => n === 1 ? 0 : Math.round(fin / (1 + Math.exp(-(n - t50) / 0.85)))).map((v, k, a) => k ? Math.max(v, a[k - 1]) : v),
       root: days.map(n => n < 2 ? null : Math.round(root * Math.min(1, (n - 1.3) / 9.7) ** 1.15 * 10) / 10) }));
     series.forEach(sr => { sr.germ[sr.germ.length - 1] = Math.max(...sr.germ); });
@@ -133,11 +136,12 @@ function buildTeacherSample() {
     days.forEach((n, k) => {
       const tr = {};
       trays.forEach((t, i) => { const r = series[i].root[k], roots = r == null ? [null, null, null, null, null] : [0, 1, 2, 3, 4].map(j => Math.max(.5, Math.round((r * (1 + (((j * 37 + i * 11 + gi * 5) % 9) - 4) * .065)) * 10) / 10));
-        tr[t.id] = { temp: exp === 3 && i === 1 ? 12 : Math.round((19.5 + rnd()) * 10) / 10, seeds: 20, germ: series[i].germ[k], roots, root: r == null ? null : Math.round(roots.reduce((a, b) => a + b, 0) / 5 * 10) / 10 };
+        const sv = series[i].shoot[k], shoots = sv == null ? [null, null, null, null, null] : [0, 1, 2, 3, 4].map(j => Math.max(.3, Math.round((sv * (1 + (((j * 53 + i * 7 + gi * 3) % 9) - 4) * .07)) * 10) / 10));
+        tr[t.id] = { shoots, shoot: sv == null ? null : Math.round(shoots.reduce((a, b) => a + b, 0) / 5 * 10) / 10, temp: exp === 3 && i === 1 ? 12 : Math.round((19.5 + rnd()) * 10) / 10, seeds: 20, germ: series[i].germ[k], roots, root: r == null ? null : Math.round(roots.reduce((a, b) => a + b, 0) / 5 * 10) / 10 };
         if ([1, 3, 4, 8].includes(k)) photos.push({ id: pid++, group_id: gi + 1, nickname: nick, date: add(n - 1), cond_id: t.id, cond_name: '쟁반' + t.id, url: traySVG(t.id, series[i], k), caption: '' }); });
       data['d_' + add(n - 1).replace(/-/g, '')] = JSON.stringify({ time: '08:40', observer: names[gi][k % 3], trays: tr, note: '' });
     });
-    if (prog >= 2) data.an = JSON.stringify({ submitted: '2026-12-12T10:20', rate: '쟁반마다 최종 발아율을 비교했다.', root: '마지막 날 평균 뿌리 길이를 비교했다.', speed: '일평균 생장 속도를 비교했다.', concl: '가설과 비교해 결론을 썼다.',
+    if (prog >= 2) data.an = JSON.stringify({ submitted: '2026-12-12T10:20', rate: '쟁반마다 최종 발아율을 비교했다.', root: '마지막 날 평균 뿌리 길이를 비교했다.', shoot: '마지막 날 평균 줄기 길이를 비교했다.', concl: '가설과 비교해 결론을 썼다.',
       ...(prog >= 3 ? { stat: '통계 결과를 보고 결론을 다시 썼다.', aiUse: 'p값의 뜻과 발아 속도 비교 방법에 대한 설명', aiDrop: '실험 규모를 크게 늘리라는 제안은 할 수 없어서 뺐다.', aiLink: 'https://claude.ai/share/sample-' + (gi + 1), aiUsed: ['mean', 'compare', 'why', 'check', 'next'].slice(0, 2 + gi % 4) } : {}) });
     if (prog >= 3) { const logs = [[14, 32, 2], [16, 41, 2], [19, 55, 3], [22, 68, 4]].map(([d, h, lf]) => ({ date: add(d - 1), h: Math.round(h * (0.85 + rnd() * .3)), leaf: lf, memo: '' }));
       data.grow = JSON.stringify({ moved: add(13), what: '튼튼한 3개', note: '', logs }); logs.forEach(l => photos.push({ id: pid++, group_id: gi + 1, nickname: nick, date: l.date, cond_id: 'P', cond_name: '화분', url: potSVG(l.h, l.leaf, pid), caption: '' })); }
