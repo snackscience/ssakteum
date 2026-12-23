@@ -129,6 +129,10 @@ function session_(token) {
   CacheService.getScriptCache().put('s:' + token, JSON.stringify(o), 21600);
   return o;
 }
+// 틀린 시도만 세어요. 10분 동안 10번 틀리면 잠시 막고, 맞게 들어오면 다시 0으로.
+function failCheck_(key) { return Number(CacheService.getScriptCache().get('f:' + key) || 0) >= 10; }
+function failAdd_(key) { var c = CacheService.getScriptCache(), n = Number(c.get('f:' + key) || 0) + 1; c.put('f:' + key, String(n), 600); }
+function failReset_(key) { CacheService.getScriptCache().remove('f:' + key); }
 function tooMany_(key) {
   var cache = CacheService.getScriptCache(), n = Number(cache.get('t:' + key) || 0) + 1;
   cache.put('t:' + key, String(n), 600);
@@ -198,14 +202,16 @@ function route_(method, path, q, b, token) {
 /* ================= 로그인 ================= */
 function loginStudent_(b) {
   var code = String(b.code || '').trim().toUpperCase(), nick = String(b.nickname || '').trim(), pin = String(b.pin || '').trim();
-  if (tooMany_('s:' + code + ':' + nick)) fail_(429, '잠시 후 다시 시도해 주세요.');
+  var fk = 's:' + code + ':' + nick;
+  if (failCheck_(fk)) fail_(429, 'PIN을 여러 번 틀렸어요. 10분 뒤에 다시 시도해 주세요.');
   var cls = rows_('classes').filter(function (c) { return c.code === code; })[0];
-  var g = cls && rows_('groups').filter(function (x) { return x.class_id === cls.id && x.nickname === nick; })[0];
-  if (!g || g.pin_hash !== hash_(g.id + ':' + pin)) fail_(401, '학급 코드, 별명, PIN을 다시 확인해 주세요.');
+  var g = cls && rows_('groups').filter(function (x) { return x.class_id === cls.id && x.nickname.replace(/\s+/g, '') === nick.replace(/\s+/g, ''); })[0];
+  if (!g || g.pin_hash !== hash_(g.id + ':' + pin)) { failAdd_(fk); fail_(401, '학급 코드, 별명, PIN을 다시 확인해 주세요.'); }
+  failReset_(fk);
   return { ok: true, token: newSession_('student', Number(g.id)) };
 }
 function loginTeacher_(b) {
-  if (tooMany_('t')) fail_(429, '잠시 후 다시 시도해 주세요.');
+  if (failCheck_('t')) fail_(429, '비밀번호를 여러 번 틀렸어요. 10분 뒤에 다시 시도해 주세요.');
   var props = PropertiesService.getScriptProperties();
   var id = prop_('TEACHER_ID'), pwh = prop_('TEACHER_PW_HASH'), pw = prop_('TEACHER_PASSWORD');
   var inId = String(b.id || '').trim(), inPw = String(b.password || '');
@@ -217,7 +223,8 @@ function loginTeacher_(b) {
     return { ok: true, token: newSession_('teacher'), firstSetup: true };
   }
   var okPw = pwh ? hash_('teacher:' + inPw) === pwh : inPw === pw;
-  if (inId !== (id || 'teacher') || !okPw) fail_(401, '아이디나 비밀번호가 맞지 않아요.');
+  if (inId.toLowerCase() !== String(id || 'teacher').toLowerCase() || !okPw) { failAdd_('t'); fail_(401, '아이디나 비밀번호가 맞지 않아요.'); }
+  failReset_('t');
   return { ok: true, token: newSession_('teacher') };
 }
 // 교사 아이디·비밀번호 바꾸기 (로그인한 교사만)
