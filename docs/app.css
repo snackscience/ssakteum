@@ -690,3 +690,6 @@ ul.cauls,ol.safe{margin:0;padding-left:20px;line-height:1.85;font-size:14px}
 .cmpt td .in::-webkit-inner-spin-button,.cmpt td .in::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .cmpt td.on{background:#f3f8ff}.cmpt .sep{border-right:2px solid #c7d2fe!important}.cmpt input[type=checkbox]{width:16px;height:16px;accent-color:#2563eb}
 .cmpt tr.auto td,.cmpt tr.auto th{background:var(--pri-soft);color:var(--pri2)}
+
+.daychips .addday{background:#fff;border:1.5px dashed var(--pri);color:var(--pri);font-weight:800}
+.gotoday{display:inline-flex;gap:4px;align-items:center;margin-left:4px}.gotoday .in{width:72px;padding:5px 8px;font-size:13px}

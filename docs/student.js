@@ -393,7 +393,9 @@ VIEWS.journal = function () {
     <label class="f" style="margin:0">관찰 날짜</label><input class="in" type="date" id="jDate" value="${date}" style="max-width:180px">
     <span class="tag ok">${dayNo(date)}일차</span><span class="muted">${wday(date)}요일</span>
     <span style="flex:1"></span><a class="btn sm" href="#journal?d=${shiftDate(date, -1)}">← 전날</a><a class="btn sm" href="#journal?d=${todayKST()}">오늘</a><a class="btn sm" href="#journal?d=${shiftDate(date, 1)}">다음날 →</a></div>
-    ${ds.length ? `<div class="daychips">${ds.map(d => `<a href="#journal?d=${d}" class="${d === date ? 'on' : ''}">${dayNo(d)}일차</a>`).join('')}</div>` : ''}
+    <div class="daychips">${ds.map(d => `<a href="#journal?d=${d}" class="${d === date ? 'on' : ''}">${dayNo(d)}일차</a>`).join('')}${!ds.includes(date) ? `<a class="on" href="#journal?d=${date}">${dayNo(date)}일차 (새 기록)</a>` : ''}
+      <a class="addday" href="#journal?d=${dateOfDay(Math.max(dayNo(date), ds.length ? dayNo(ds[ds.length - 1]) : 0) + 1)}">＋ ${Math.max(dayNo(date), ds.length ? dayNo(ds[ds.length - 1]) : 0) + 1}일차 추가</a>
+      <span class="gotoday"><input class="in" type="number" min="1" max="60" id="goDayN" placeholder="일차"><button class="btn sm" id="goDay">이동</button></span></div>
     <div class="grid2" style="margin-top:12px"><div><label class="f">관찰 시각</label><input class="in" type="time" data-j="time" value="${esc(J.time || '')}"></div>
     <div><label class="f">관찰자</label><input class="in" data-j="observer" list="obsList" value="${esc(J.observer || '')}" placeholder="이름"><datalist id="obsList">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div></div></div>
 
@@ -470,6 +472,8 @@ VIEWS.journal = function () {
     const v = J.trays[t.id], pg = pv.g || seedArr([], seedN(t)).map((_, i) => i < (pv.germ || 0) ? 1 : 0); v.g = seedArr(v.g, seedN(t)).map((x, i) => (x || pg[i]) ? 1 : 0);
     recalcTray(v, t); $('#seedGrid').innerHTML = seedCells(J, STRAY); bindSeeds(); paint(); save(); toast('전날 발아한 씨앗을 표시했어요.'); };
   $('#jDate').onchange = e => { if (e.target.value) location.hash = 'journal?d=' + e.target.value; };
+  const goD = () => { const n = +$('#goDayN').value; if (n >= 1 && n <= 60) location.hash = 'journal?d=' + dateOfDay(n); else toast('1부터 60 사이의 일차를 적어 주세요.'); };
+  $('#goDay').onclick = goD; $('#goDayN').onkeydown = e => { if (e.key === 'Enter') goD(); };
   $$('.ph img').forEach(i => i.onclick = () => lightbox(i.dataset.src, ''));
   $$('[data-del]').forEach(b => b.onclick = async () => {
     if (!confirm('이 사진을 지울까요?')) return;
@@ -512,6 +516,7 @@ function seedCompare(J) {
   </table></div><div class="muted small" style="margin-top:6px">같은 번호끼리 한 줄에 놓여요. 칸에 바로 적어도 저장돼요. 단위는 mm예요.</div>`;
 }
 function rootAvgTxt(rs, root) { const ok = (rs || []).filter(v => v != null && v !== '' && isFinite(v)); return ok.length ? `평균 ${fx(ST.mean(ok.map(Number)), 1)}mm (${ok.length}개)` : (root != null ? `평균 ${fx(root, 1)}mm` : '평균 –'); }
+function dateOfDay(n) { return shiftDate(startDate(), n - 1); }
 function shiftDate(d, n) { const t = new Date(d + 'T12:00:00'); t.setDate(t.getDate() + n); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; }
 
 /* =====================================================================
