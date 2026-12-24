@@ -761,13 +761,36 @@ const meKey = () => 'ssak_me_' + (ME.group.id ?? 's') + (SAMPLE_MODE ? '_sample'
 function getMe() { try { const v = localStorage.getItem(meKey()); return v == null ? null : v; } catch (e) { return null; } }
 function setMe(i) { try { localStorage.setItem(meKey(), String(i)); } catch (e) {} }
 const PCOL = ['#2563eb', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6'];
+let GVIEW = 'all';
+function growOverview(mem, sel) {
+  const all = sel.length > 1;
+  const L = i => ((D.gm[i] || {}).logs || []).filter(l => l.date);
+  const key = d => movedDay(d) ?? d;
+  const nums = [...new Set(sel.flatMap(i => L(i).filter(l => l.h != null).map(l => key(l.date))))].sort((a, b) => (typeof a === 'number' && typeof b === 'number') ? a - b : String(a).localeCompare(String(b)));
+  const series = sel.map(i => ({ name: memName(i), color: PCOL[i % PCOL.length], ys: nums.map(n => { const l = L(i).find(l => l.h != null && key(l.date) === n); return l ? l.h / 10 : null; }) })).filter(x => x.ys.some(v => v != null));
+  const dates = [...new Set(sel.flatMap(i => L(i).map(l => l.date)))].sort();
+  const cell = (i, d) => { const l = L(i).find(l => l.date === d); return l ? `${l.h != null ? `<b>${l.h}</b>mm` : '–'}${l.leaf != null ? `<div class="muted small">잎 ${l.leaf}장</div>` : ''}` : '<span class="muted">·</span>'; };
+  const memos = sel.flatMap(i => L(i).filter(l => (l.memo || '').trim()).map(l => ({ i, d: l.date, m: l.memo }))).sort((a, b) => a.d.localeCompare(b.d));
+  const ph = PHOTOS.filter(p => sel.some(i => p.cond_id === 'P' + (i + 1))).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const phD = {}; ph.forEach(p => (phD[p.date] ||= []).push(p));
+  const who = p => +String(p.cond_id).slice(1) - 1;
+  return `${series.length ? `<div class="chart-big" style="margin-top:10px">${lineChart({ xs: nums.map(n => typeof n === 'number' ? n + '일째' : String(n).slice(5)), series, yLabel: 'cm', fine: 0.1, height: 320 })}</div><div class="muted small">가로축은 화분으로 옮긴 날부터 센 날수예요. 세로축은 키(cm)예요.</div>` : '<div class="muted small" style="margin-top:10px">아직 키 기록이 없어요.</div>'}
+  ${all ? `<div class="memcards">${sel.map(i => { const LL = L(i), last = [...LL].filter(l => l.h != null).pop(), pp = PHOTOS.filter(p => p.cond_id === 'P' + (i + 1)), lp = pp[0];
+      return `<div class="memcard" data-gv="${i}"><div class="mc-h"><i style="background:${PCOL[i % PCOL.length]}"></i><b>${esc(memName(i))}</b>${(D.gm[i] || {}).plant ? `<span class="muted small">‘${esc(D.gm[i].plant)}’</span>` : ''}</div>
+        ${lp ? `<img src="${esc(lp.url)}" alt="">` : '<div class="mc-noph">사진 없음</div>'}
+        <div class="small">${last ? `${fmtDate(last.date)} · 키 ${last.h}mm${last.leaf != null ? ` · 잎 ${last.leaf}장` : ''}` : '기록 없음'}</div><div class="muted small">기록 ${LL.length}번 · 사진 ${pp.length}장 · 눌러서 자세히</div></div>`; }).join('')}</div>` : ''}
+  <h4 style="margin:18px 0 6px">${all ? '날짜별 기록 모아 보기' : esc(memName(sel[0])) + '의 기록'}</h4>
+  ${dates.length ? `<div class="tbl-wrap"><table class="tbl"><tr><th>날짜</th><th>옮긴 뒤</th>${sel.map(i => `<th><i class="dot" style="background:${PCOL[i % PCOL.length]}"></i>${esc(memName(i))}</th>`).join('')}</tr>
+    ${dates.map(d => `<tr><td>${fmtDate(d)}</td><td class="small">${movedTxt(d) || '–'}</td>${sel.map(i => `<td>${cell(i, d)}</td>`).join('')}</tr>`).join('')}</table></div>` : '<div class="muted small">아직 기록이 없어요.</div>'}
+  ${memos.length ? `<h4 style="margin:18px 0 6px">관찰한 내용</h4><div class="memos">${memos.map(x => `<div class="memo"><span class="memo-h"><i style="background:${PCOL[x.i % PCOL.length]}"></i>${all ? esc(memName(x.i)) + ' · ' : ''}${fmtDate(x.d)}</span>${esc(x.m)}</div>`).join('')}</div>` : ''}
+  <div class="row" style="margin:18px 0 6px"><h4 style="margin:0;flex:1">${all ? '모든 화분 사진' : '화분 사진'} <small class="muted">${ph.length}장</small></h4>${ph.length ? '<button class="btn sm" id="gvShow">슬라이드쇼</button>' : ''}</div>
+  ${ph.length ? `<div class="potgrid">${Object.keys(phD).sort().map(d => `<div class="potday"><h4>${fmtDate(d)}<small>${movedTxt(d)}</small></h4><div class="phs">${phD[d].map(p => `<div class="ph"><img src="${esc(p.url)}" alt="" data-src="${esc(p.url)}">${all ? `<em class="phwho" style="background:${PCOL[who(p) % PCOL.length]}">${esc(memName(who(p)))}</em>` : ''}</div>`).join('')}</div></div>`).join('')}</div>` : '<div class="muted small">아직 사진이 없어요.</div>'}`;
+}
 VIEWS.grow = function () {
   const Gr = D.grow, mem = D.team.members.map((m, i) => i).filter(i => filled(D.team.members[i].name) || i < 3), me = getMe();
   const my = me == null ? null : (D.gm[me] ||= { logs: [] }); if (my) my.logs ||= [];
   const pots = PHOTOS.filter(p => p.cond_id === 'P' + (+me + 1)), byD = {}; pots.forEach(p => (byD[p.date] ||= []).push(p));
   // 모둠원 비교 그래프
-  const nums = [...new Set(mem.flatMap(i => ((D.gm[i] || {}).logs || []).filter(l => l.h != null && l.date).map(l => movedDay(l.date) ?? l.date)))].sort((a, b) => (typeof a === 'number' && typeof b === 'number') ? a - b : String(a).localeCompare(String(b)));
-  const cmpSeries = mem.map(i => ({ name: memName(i), color: PCOL[i % PCOL.length], ys: nums.map(n => { const l = ((D.gm[i] || {}).logs || []).find(l => l.h != null && (movedDay(l.date) ?? l.date) === n); return l ? l.h / 10 : null; }) })).filter(x => x.ys.some(v => v != null));
   V().innerHTML = `${head('3·4', '화분 옮기기 · 성장 기록', '발아 관찰이 끝나면 무씨를 화분으로 옮기고, 모둠원이 각자 집에서 자기 화분을 기록해요.')}
   <div class="sec"><h3>화분으로 옮기기 <small class="muted">모둠 공동</small></h3><div class="grid2"><div><label class="f">옮긴 날</label>${ip('grow.moved', '', 'date')}</div><div><label class="f">옮긴 쟁반·개수</label>${ip('grow.what', '예: 쟁반B에서 튼튼한 3개를 한 사람에 하나씩')}</div></div>
     <label class="f">옮길 때 관찰한 점</label>${tx('grow.note', '예: 뿌리가 길어서 흙을 깊게 팠다. 떡잎이 초록색이었다.', 2)}</div>
@@ -784,16 +807,15 @@ VIEWS.grow = function () {
     <div class="row"><label class="f" style="margin:0">찍은 날</label><input class="in" type="date" id="potDate" value="${todayKST()}" style="max-width:180px"><label class="btn upl">사진 올리기<input type="file" accept="image/*" id="potUp" hidden></label></div>
     <div class="potgrid">${Object.keys(byD).sort().map(d => `<div class="potday"><h4>${fmtDate(d)}<small>${movedTxt(d)}</small></h4><div class="phs">${byD[d].map(p => `<div class="ph"><img src="${esc(p.url)}" alt="" data-src="${esc(p.url)}"><button class="phdel" data-del="${p.id}" aria-label="삭제">×</button></div>`).join('')}</div></div>`).join('') || '<p class="muted">아직 사진이 없어요.</p>'}</div></div>`
   : '<div class="lockcard"><b>위에서 내 이름을 먼저 골라 주세요</b><p class="muted small">그다음 내 화분의 키, 잎 수, 관찰 내용, 사진을 기록할 수 있어요.</p></div>'}
-  <div class="sec"><div class="row"><h3 style="margin:0;flex:1">모둠원 화분 비교</h3><button class="btn sm" id="pull">다른 모둠원 기록 새로 불러오기</button></div>
-    ${cmpSeries.length ? `<div class="chart-big" style="margin-top:10px">${lineChart({ xs: nums.map(n => typeof n === 'number' ? n + '일째' : String(n).slice(5)), series: cmpSeries, yLabel: 'cm', fine: 0.1, height: 340 })}</div><div class="muted small">키(cm) · 가로축은 화분으로 옮긴 뒤 며칠째인지예요 · 가는 눈금 한 칸이 0.1cm예요</div>` : '<p class="muted">아직 비교할 기록이 없어요.</p>'}
-    <div class="memcards">${mem.map(i => { const L = (D.gm[i] || {}).logs || [], last = [...L].filter(l => l.h != null).pop(), ph = PHOTOS.filter(p => p.cond_id === 'P' + (i + 1)), lp = ph[0];
-      return `<div class="memcard"><div class="mc-h"><i style="background:${PCOL[i % PCOL.length]}"></i><b>${esc(memName(i))}</b>${(D.gm[i] || {}).plant ? `<span class="muted small">‘${esc(D.gm[i].plant)}’</span>` : ''}</div>
-        ${lp ? `<img src="${esc(lp.url)}" data-src="${esc(lp.url)}" alt="">` : '<div class="mc-noph">사진 없음</div>'}
-        <div class="small">${last ? `${fmtDate(last.date)} · 키 ${last.h}mm${last.leaf != null ? ` · 잎 ${last.leaf}장` : ''}` : '기록 없음'}</div><div class="muted small">기록 ${L.length}번 · 사진 ${ph.length}장</div></div>`; }).join('')}</div>
+  <div class="sec"><div class="row"><h3 style="margin:0;flex:1">모둠 화분 한눈에 보기</h3><button class="btn sm" id="pull">다른 모둠원 기록 새로 불러오기</button></div>
+    <div class="ctog gview" style="margin-top:10px"><button data-gv="all" class="${GVIEW === 'all' ? 'on' : ''}">전체</button>${mem.map(i => `<button data-gv="${i}" class="${GVIEW === String(i) ? 'on' : ''}"><i style="background:${PCOL[i % PCOL.length]}"></i>${esc(memName(i))}</button>`).join('')}</div>
+    ${growOverview(mem, GVIEW === 'all' ? mem : mem.filter(i => String(i) === GVIEW))}
     ${Gr.logs.length ? `<details style="margin-top:12px"><summary class="small" style="cursor:pointer">예전 모둠 공동 기록 ${Gr.logs.length}개 보기</summary><table class="tbl small" style="margin-top:6px"><tr><th>날짜</th><th>키(mm)</th><th>잎</th><th class="l">관찰</th></tr>${Gr.logs.map(l => `<tr><td>${esc(l.date || '')}</td><td>${l.h ?? ''}</td><td>${l.leaf ?? ''}</td><td class="l">${esc(l.memo || '')}</td></tr>`).join('')}</table></details>` : ''}</div>`;
   bind();
+  $$('[data-gv]').forEach(b => b.onclick = () => { GVIEW = b.dataset.gv; const y = scrollY; VIEWS.grow(); scrollTo(0, y); });
+  const gvb = $('#gvShow'); if (gvb) gvb.onclick = () => { const sel = GVIEW === 'all' ? mem : mem.filter(i => String(i) === GVIEW); const L = PHOTOS.filter(p => sel.some(i => p.cond_id === 'P' + (i + 1))).sort((a, b) => String(a.date).localeCompare(String(b.date))); slideshow(L.map(p => ({ url: p.url, cap: `${memName(+String(p.cond_id).slice(1) - 1)} · ${fmtDate(p.date)} ${movedTxt(p.date)}` })), 0); };
   $$('[data-me]').forEach(b => b.onclick = () => { setMe(b.dataset.me); VIEWS.grow(); toast(`${memName(b.dataset.me)}(으)로 기록해요.`); });
-  $$('.memcard img, .ph img, .logph img').forEach(i => i.onclick = () => lightbox(i.dataset.src, ''));
+  $$('.ph img, .logph img').forEach(i => i.onclick = e => { e.stopPropagation(); lightbox(i.dataset.src, ''); });
   $('#pull').onclick = async () => {
     if (SAMPLE_MODE) return toast('샘플에서는 새로 불러올 기록이 없어요.');
     await saveNow(); try { const r = await api('/api/report'); const R = r.data || {}; Object.keys(R).forEach(k => { if (/^gm_\d+$/.test(k) && k !== 'gm_' + me) { D.gm[k.slice(3)] = pj(R[k], {}); SAVED[k] = R[k]; } }); PHOTOS = await api('/api/photos'); VIEWS.grow(); toast('새로 불러왔어요.'); } catch (e) { toast(e.message); } };
