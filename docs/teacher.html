@@ -402,8 +402,11 @@ function manageView() {
     const gs = OV.groups.filter(g => g.class_id === Number(b.dataset.slips));
     if (!confirm(`PIN은 보안상 저장해 두지 않아서, 쪽지를 뽑으려면 모둠 ${gs.length}개의 PIN을 모두 새로 만들어야 해요.\n이미 쓰던 PIN으로는 더 이상 들어올 수 없어요. 새로 만들까요?`)) return;
     b.disabled = true; b.textContent = 'PIN 만드는 중…';
-    const made = []; let code = '';
-    for (const g of gs) { try { const r = await api(`/api/t/groups/${g.id}/pin`, { method: 'POST' }); code = r.code; made.push({ nickname: r.nickname, pin: r.pin }); } catch (e) { made.push({ nickname: g.nickname, error: e.message }); } }
+    const made = new Array(gs.length); let code = '', done = 0, next = 0;
+    const work = async () => { while (next < gs.length) { const k = next++, g = gs[k];
+      try { const r = await api(`/api/t/groups/${g.id}/pin`, { method: 'POST' }); code = r.code; made[k] = { nickname: r.nickname, pin: r.pin }; } catch (e) { made[k] = { nickname: g.nickname, error: e.message }; }
+      b.textContent = `PIN 만드는 중… ${++done}/${gs.length}`; } };
+    await Promise.all([work(), work(), work(), work()]);
     lastPins = { code, made }; manageView();
   });
   $$('[data-delg]').forEach(b => b.onclick = async () => { if (!confirm('이 모둠과 기록·사진·보고서를 모두 지울까요? 되돌릴 수 없어요.')) return; await api('/api/t/groups/' + b.dataset.delg, { method: 'DELETE' }); await reload(); manageView(); });
