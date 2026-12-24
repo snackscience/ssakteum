@@ -754,3 +754,8 @@ span.nmb{display:inline-block;padding:1px 6px;cursor:default}
 .memo-h{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-bottom:2px}.memo-h i{width:8px;height:8px;border-radius:50%}
 .ph{position:relative}.ph .phwho{position:absolute;left:5px;top:5px;font-style:normal;font-size:11px;font-weight:700;color:#fff;padding:1px 7px;border-radius:9px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .memo{padding:6px 10px}
+/* 작은 사진도 화면에 맞게 크게 */
+.slides img{width:86vw;height:76vh;max-width:none;max-height:none;object-fit:contain;background:transparent}
+.lightbox img{width:min(92vw,1400px);height:82vh;max-width:none;object-fit:contain}
+.slides{background:#0b1120}
+@media (max-width:700px){.slides img{width:94vw;height:auto;max-height:72vh}.slides figure{max-width:94vw}}
