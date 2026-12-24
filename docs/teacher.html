@@ -6,12 +6,24 @@
 <link rel="stylesheet" href="app.css?v=35">
 <style>
   .slips{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-  .slip{border:1.5px dashed #a3abc0;border-radius:12px;padding:14px;display:grid;grid-template-columns:1fr 110px;gap:10px;background:#fff;break-inside:avoid}
-  .slip h4{margin:0 0 6px;font-size:14px}
-  .slip .kv{font-size:12.5px;line-height:1.7}.slip .kv b{font-size:15px}
-  .slip .qrb{width:110px;height:110px}.slip .qrb img,.slip .qrb canvas{width:110px!important;height:110px!important}
-  .slip .pv{font-size:11px;color:#7a8b86;margin-top:4px}
-  @media print{.slips{grid-template-columns:repeat(2,1fr)} .card{border:0} body.printing-slips .card:not(.slip-card){display:none} }
+  .slip{border:1.5px dashed #a3abc0;border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:1fr 118px;gap:12px;align-items:center;background:#fff;break-inside:avoid;page-break-inside:avoid}
+  .slip-h{font-size:13.5px;font-weight:800;color:#1d4ed8;margin-bottom:6px}
+  .slip-t{border-collapse:collapse;width:100%}
+  .slip-t th{text-align:left;font-size:11.5px;font-weight:700;color:#64748b;padding:2px 10px 2px 0;white-space:nowrap;width:1%;vertical-align:middle}
+  .slip-t td{font-size:15px;font-weight:800;color:#0f1e3d;padding:2px 0;word-break:break-all;vertical-align:middle}
+  .slip-t td.url{font-size:11.5px;font-weight:700;color:#334155}
+  .slip-t td.pin{font-size:20px;letter-spacing:4px;font-family:ui-monospace,Consolas,monospace}
+  .slip .qrb{width:110px;height:110px;margin:0 auto}.slip .qrb img,.slip .qrb canvas{width:110px!important;height:110px!important}
+  .slip .pv{font-size:10.5px;color:#7a8b86;margin-top:6px;line-height:1.4}
+  .slip-r{text-align:center}
+  @media print{
+    @page{size:A4 portrait;margin:10mm}
+    body.printing-slips .card:not(.slip-card),body.printing-slips .tsample,body.printing-slips header,body.printing-slips .tabs{display:none!important}
+    body.printing-slips .wrap{padding:0!important;max-width:none!important}
+    body.printing-slips .slip-card{border:0!important;box-shadow:none!important;padding:0!important;margin:0!important;background:none!important}
+    .slips{grid-template-columns:repeat(2,1fr);gap:4mm}
+    .slip{height:52mm;box-sizing:border-box;padding:3.5mm 4mm;border-radius:3mm}
+  }
 </style>
 </head>
 <body>
@@ -362,9 +374,9 @@ function manageView() {
     <button class="btn pri" data-mkg="${c.id}" style="margin-top:10px">모둠 만들고 PIN 받기</button></div>`; }).join('')}
   ${lastPins ? `<div class="card slip-card"><div class="row noprint"><h2 style="flex:1">로그인 쪽지</h2><button class="btn pri sm" id="printSlips">쪽지 인쇄</button></div>
     <div class="warn noprint" style="margin:10px 0">PIN은 지금 한 번만 보여요. 인쇄하거나 적어 두세요. 잊어버리면 「PIN 새로 만들기」로 다시 만들 수 있어요.</div>
-    <div class="slips">${lastPins.made.filter(m => m.pin).map((m, i) => `<div class="slip"><div><h4>싹틔움 무씨 발아 · 로그인 쪽지</h4>
-      <div class="kv">주소 <b style="font-size:12.5px">${esc(BASE.replace(/^https?:\/\//, ''))}</b><br>학급 코드 <b>${esc(lastPins.code)}</b><br>별명 <b>${esc(m.nickname)}</b><br>PIN <b style="letter-spacing:3px">${m.pin}</b></div>
-      <div class="pv">개인정보(실명, 전화번호 등)를 입력하지 마세요.</div></div><div><div class="qrb" id="q${i}"></div><div class="pv">QR로 열면 학급 코드와 별명이 채워져요. PIN은 직접 입력!</div></div></div>`).join('')}</div>
+    <div class="slips">${lastPins.made.filter(m => m.pin).map((m, i) => `<div class="slip"><div class="slip-l"><div class="slip-h">싹·틔·움 무씨 발아 · 로그인 쪽지</div>
+      <table class="slip-t"><tr><th>주소</th><td class="url">${esc(BASE.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</td></tr><tr><th>학급 코드</th><td>${esc(lastPins.code)}</td></tr><tr><th>별명</th><td>${esc(m.nickname)}</td></tr><tr><th>PIN</th><td class="pin">${m.pin}</td></tr></table>
+      <div class="pv">개인정보(실명, 전화번호 등)를 입력하지 마세요.</div></div><div class="slip-r"><div class="qrb" id="q${i}"></div><div class="pv">QR로 열면 학급 코드와 별명이 채워져요.<br>PIN은 직접 입력!</div></div></div>`).join('')}</div>
     ${lastPins.made.some(m => m.error) ? `<p class="small" style="color:#b42318">만들지 못한 별명: ${lastPins.made.filter(m => m.error).map(m => esc(m.nickname)).join(', ')} (같은 별명이 있어요)</p>` : ''}</div>` : ''}
   <div class="card noprint"><h2>교사 계정</h2><div class="sub">교사 로그인 아이디와 비밀번호를 바꿔요. 비밀번호는 바꿀 때만 입력해요. 비밀번호를 잊었다면 앱스스크립트에서 함수 <b>resetTeacher</b>를 실행한 뒤 다시 처음 로그인하면 돼요.</div>
     <div class="grid3"><div><label class="f">아이디</label><input class="in" id="taId" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
