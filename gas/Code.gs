@@ -14,7 +14,7 @@ var TABLES = {
   plans:    ['group_id', 'data', 'locked_at', 'updated_at'],
   records:  ['id', 'group_id', 'date', 'cond_id', 'cond_name', 'is_base', 'water_ml', 'seeds', 'germinated', 'lengths', 'memo', 'excluded', 'updated_at', 'stems', 'extra'],
   photos:   ['id', 'group_id', 'date', 'cond_id', 'cond_name', 'file_id', 'url', 'caption', 'created_at'],
-  reports:  ['group_id', 'data', 'submitted_at', 'updated_at', 'data2', 'data3'],
+  reports:  ['group_id', 'data', 'submitted_at', 'updated_at', 'data2', 'data3', 'data4', 'data5', 'data6'],
   ai_log:   ['id', 'group_id', 'kind', 'input', 'output', 'model', 'ok', 'created_at', 'ref'],
   sessions: ['token', 'role', 'group_id', 'created_at']
 };
@@ -420,7 +420,7 @@ function deletePhotos_(pred) {
 /* ================= 보고서 ================= */
 function getReport_(gid) {
   var r = rows_('reports').filter(function (x) { return Number(x.group_id) === gid; })[0];
-  return { data: r ? parse_(String(r.data || '') + String(r.data2 || '') + String(r.data3 || ''), {}) : {}, submitted_at: r ? r.submitted_at : null, updated_at: r ? r.updated_at : null };
+  return { data: r ? parse_(repJoin_(r), {}) : {}, submitted_at: r ? r.submitted_at : null, updated_at: r ? r.updated_at : null };
 }
 function saveReport_(gid, b) {
   return withLock_(function () {
@@ -430,18 +430,21 @@ function saveReport_(gid, b) {
     if (!b.patch) fail_(409, '화면이 예전 버전이에요. 창을 닫았다가 다시 열거나 새로고침(Ctrl+Shift+R)해 주세요. 그래야 모둠원 기록이 지워지지 않아요.');
     if (b.patch && typeof b.patch === 'object') {
       // 바뀐 칸만 받아서 기존 내용과 합쳐요 (여러 기기에서 동시에 써도 서로 지우지 않게)
-      if (r) { try { data = JSON.parse(String(r.data || '') + String(r.data2 || '') + String(r.data3 || '') || '{}') || {}; } catch (e) { data = {}; } }
+      if (r) { try { data = JSON.parse(repJoin_(r) || '{}') || {}; } catch (e) { data = {}; } }
       src = b.patch;
-      for (var pk in src) if (/^[a-z_0-9]{1,30}$/.test(pk)) { if (src[pk] === null) delete data[pk]; else data[pk] = String(src[pk]).slice(0, 20000); }
+      for (var pk in src) if (/^[a-z_0-9]{1,30}$/.test(pk)) { if (src[pk] === null) delete data[pk]; else { var sv = String(src[pk]); if (sv.length > 60000) fail_(413, repLabel_(pk) + ' 내용이 너무 길어요. 긴 글(특히 붙여 넣은 글)을 조금 줄여 주세요.'); data[pk] = sv; } }
     } else
     for (var k in src) if (/^[a-z_0-9]{1,30}$/.test(k)) data[k] = String(src[k]).slice(0, 20000);
     var js = JSON.stringify(data);
-    if (js.length > 135000) fail_(413, '보고서 내용이 너무 길어요. 긴 칸을 조금 줄여 주세요.');
-    var row = { group_id: gid, data: js.slice(0, 45000), data2: js.slice(45000, 90000), data3: js.slice(90000), submitted_at: null, updated_at: now_() };
+    if (js.length > 265000) fail_(413, '모둠 기록 전체가 너무 길어요. 긴 글(특히 붙여 넣은 글)을 조금 줄여 주세요.');
+    var row = { group_id: gid, submitted_at: null, updated_at: now_() };
+    ['data', 'data2', 'data3', 'data4', 'data5', 'data6'].forEach(function (c, i) { row[c] = js.slice(i * 45000, (i + 1) * 45000); });
     if (r) update_('reports', r._row, row); else insert_('reports', row);
     return { ok: true, updated_at: row.updated_at };
   });
 }
+function repJoin_(r) { return ['data', 'data2', 'data3', 'data4', 'data5', 'data6'].map(function (c) { return String(r[c] || ''); }).join(''); }
+function repLabel_(k) { return /^d_/.test(k) ? '관찰 일지' : /^gm_/.test(k) ? '화분 기록' : /^rf_/.test(k) ? '생각하고 느낀 점' : ({ an: '탐구 데이터 분석·통계', design: '탐구 설계', team: '팀 구성', grow: '화분 옮기기', ai: 'AI 활용' })[k] || '이 칸'; }
 function submitReport_(gid) {
   return withLock_(function () {
     var r = rows_('reports').filter(function (x) { return Number(x.group_id) === gid; })[0], t = now_();
