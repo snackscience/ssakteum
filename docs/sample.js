@@ -48,12 +48,12 @@ function buildSample() {
       hypoIf: '물의 양이 너무 적거나 너무 많으', hypoThen: '알맞은 양일 때보다 발아율이 낮을',
       intent: '씨앗이 발아하려면 물이 필요하지만, 물에 잠기면 산소가 부족할 것이라고 생각했다. 물의 양을 세 단계로 나누어 알맞은 물의 양을 찾으려고 했다.',
       steps: ['쟁반 A·B·C에 탈지면을 깔고 각각 물 5mL, 15mL, 40mL를 준다.', '무씨를 쟁반마다 20개씩 핀셋으로 간격을 두고 놓는다.', '세 쟁반을 같은 선반에 나란히 둔다.', '매일 아침 같은 시각에 발아 수를 세고 뿌리 길이를 잰다.', '눈금자와 함께 위에서 사진을 찍고 관찰 일지에 기록한다.'],
-      start, trays: Object.entries(T).map(([id, t]) => ({ id, cond: t.cond, seeds: 20 })),
+      start, rootDay: 4, trays: Object.entries(T).map(([id, t]) => ({ id, cond: t.cond, seeds: 20 })),
     }),
     an: JSON.stringify({
       submitted: '2026-12-12T10:20',
       rate: '마지막 날 발아율은 쟁반B(물 15mL)가 95%로 가장 높았고, 쟁반A(5mL) 75%, 쟁반C(40mL) 60% 순이었다. 쟁반B는 2일차부터 다른 쟁반보다 빨리 늘었다.',
-      root: '마지막 날 평균 뿌리 길이는 쟁반B 28.2mm, 쟁반A 13.9mm, 쟁반C 9.5mm였다. 쟁반C는 물에 잠겨 뿌리가 거의 자라지 않았다.',
+      root: '뿌리가 솜에 파고들기 전인 4일차에 초기 평균 뿌리 길이를 비교했더니 쟁반B가 가장 길었고 쟁반A, 쟁반C 순이었다. 쟁반C는 물에 잠겨 뿌리가 짧고 굵었다. 쟁반B는 뿌리 끝이 솜 속으로 들어간 씨앗 2개를 ‘못 잼’으로 빼고 계산했다.',
       shoot: '마지막 날 평균 줄기 길이는 쟁반B 18.0mm, 쟁반A 10.6mm, 쟁반C 4.7mm로 쟁반B가 가장 길었다. 쟁반C는 떡잎이 작고 노르스름했고 줄기도 가늘었다.',
       concl: '가설대로 물이 너무 적거나 너무 많을 때 발아율이 낮았다. 물이 적으면 씨앗이 물을 충분히 흡수하지 못하고, 물에 잠기면 산소가 부족해 호흡을 못 하기 때문이라고 생각한다. 무씨가 잘 발아되려면 탈지면이 촉촉하되 씨앗이 잠기지 않을 만큼의 물이 필요하다.',
       aiUse: '로그순위 검정은 씨앗 하나하나가 싹 튼 날을 모아서 비교하는 방법이라는 설명이 도움이 됐다. 쟁반이 조건마다 하나씩이라 다른 모둠의 같은 실험과 비교해 봐야 한다는 점도 결론의 한계에 넣었다.',
@@ -71,7 +71,9 @@ function buildSample() {
     const date = add(n - 1), trays = {};
     Object.entries(T).forEach(([id, t]) => {
       const sd = (t._sd ||= seedDays(t.germ, t.root, t.shoot, 20, id.charCodeAt(0)))[k];
-      trays[id] = { g: sd.g, roots: sd.roots, shoots: sd.shoots, shoot: sd.shoot, temp: temps[k], water: k === 3 && id !== 'C' ? t.water + 2 : (k === 0 ? t.water : (id === 'C' ? 10 : Math.round(t.water / 2))), seeds: 20, germ: sd.germ, root: sd.root,
+      const rts = n > 4 ? sd.roots.map(() => null) : (n === 4 && id === 'B' ? sd.roots.map((x, i) => x != null && (i === 2 || i === 9) ? 'x' : x) : sd.roots);
+      const rav = (a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length * 10) / 10 : null)(rts.filter(x => typeof x === 'number'));
+      trays[id] = { g: sd.g, roots: rts, rootNM: rts.filter(x => x === 'x').length, shoots: sd.shoots, shoot: sd.shoot, temp: temps[k], water: k === 3 && id !== 'C' ? t.water + 2 : (k === 0 ? t.water : (id === 'C' ? 10 : Math.round(t.water / 2))), seeds: 20, germ: sd.germ, root: n > 4 ? null : rav,
         seed: obs[id][k], stem: k >= 3 ? (id === 'C' ? '떡잎이 작고 연함' : '떡잎이 벌어짐') : '미발생', etc: id === 'C' && k >= 4 ? '흰 곰팡이 조금' : (k >= 4 ? '떡잎 초록색' : '특이 사항 없음') };
       if ([1, 3, 4, 8].includes(k)) photos.push({ id: pid++, date, cond_id: id, cond_name: '쟁반' + id, url: traySVG(id, t, k), caption: `${n}일차 쟁반${id}` });
     });
@@ -145,16 +147,16 @@ function buildTeacherSample() {
     const data = {
       team: JSON.stringify({ no: String(no), members: names[gi].map((nm, i) => ({ sid: `302${String(gi * 3 + i + 1).padStart(2, '0')}`, name: nm, role: ['무씨 환경 관리(물주기, 실험 환경 관리)', '노트북 기록', '워크북 기록'][i] })) }),
       design: JSON.stringify({ exp, topic, problem: '', materials: [], ctrl: ['씨앗 수(20개)', '쟁반 크기', '놓아두는 장소', '관찰 시각'], manip: { 1: '물의 양', 2: '빛의 유무', 3: '온도', 6: 'pH', 7: '염분' }[exp], dep: '발아율',
-        hypoIf: { 1: '물이 너무 많거나 적으', 2: '빛이 없으', 3: '온도가 낮으', 6: 'pH가 낮으', 7: '소금물 농도가 높으' }[exp], hypoThen: '발아율이 낮을', intent: '', steps: [], start, trays }),
+        hypoIf: { 1: '물이 너무 많거나 적으', 2: '빛이 없으', 3: '온도가 낮으', 6: 'pH가 낮으', 7: '소금물 농도가 높으' }[exp], hypoThen: '발아율이 낮을', intent: '', steps: [], start, rootDay: 4, trays }),
       an: '{}', grow: '{}', ai: '{}' };
     days.forEach((n, k) => {
       const tr = {};
       trays.forEach((t, i) => { const sd = (series[i]._sd ||= seedDays(series[i].germ, series[i].root, series[i].shoot, 20, gi * 10 + i + 3))[k];
-        tr[t.id] = { g: sd.g, roots: sd.roots, shoots: sd.shoots, root: sd.root, shoot: sd.shoot, germ: sd.germ, seeds: 20, temp: exp === 3 && i === 1 ? 12 : Math.round((19.5 + rnd()) * 10) / 10 };
+        tr[t.id] = { g: sd.g, roots: n > 4 ? sd.roots.map(() => null) : sd.roots, shoots: sd.shoots, root: n > 4 ? null : sd.root, shoot: sd.shoot, germ: sd.germ, seeds: 20, temp: exp === 3 && i === 1 ? 12 : Math.round((19.5 + rnd()) * 10) / 10 };
         if ([1, 3, 4, 8].includes(k)) photos.push({ id: pid++, group_id: gi + 1, nickname: nick, date: add(n - 1), cond_id: t.id, cond_name: '쟁반' + t.id, url: traySVG(t.id, series[i], k), caption: '' }); });
       data['d_' + add(n - 1).replace(/-/g, '')] = JSON.stringify({ time: '08:40', observer: names[gi][k % 3], trays: tr, note: '' });
     });
-    if (prog >= 2) data.an = JSON.stringify({ submitted: '2026-12-12T10:20', rate: '쟁반마다 최종 발아율을 비교했다.', root: '마지막 날 평균 뿌리 길이를 비교했다.', shoot: '마지막 날 평균 줄기 길이를 비교했다.', concl: '가설과 비교해 결론을 썼다.',
+    if (prog >= 2) data.an = JSON.stringify({ submitted: '2026-12-12T10:20', rate: '쟁반마다 최종 발아율을 비교했다.', root: '4일차 초기 평균 뿌리 길이를 비교했다.', shoot: '마지막 날 평균 줄기 길이를 비교했다.', concl: '가설과 비교해 결론을 썼다.',
       ...(prog >= 3 ? { stat: '통계 결과를 보고 결론을 다시 썼다.', aiUse: 'p값의 뜻과 발아 속도 비교 방법에 대한 설명', aiDrop: '실험 규모를 크게 늘리라는 제안은 할 수 없어서 뺐다.', aiLink: 'https://claude.ai/share/sample-' + (gi + 1), aiUsed: ['mean', 'compare', 'why', 'check', 'next'].slice(0, 2 + gi % 4) } : {}) });
     if (prog >= 3) { const logs = [[14, 32, 2], [16, 41, 2], [19, 55, 3], [22, 68, 4]].map(([d, h, lf]) => ({ date: add(d - 1), h: Math.round(h * (0.85 + rnd() * .3)), leaf: lf, memo: '' }));
       data.grow = JSON.stringify({ moved: add(13), what: '튼튼한 3개를 한 사람에 하나씩', note: '' });

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>교사 · 싹틔움 무씨 발아 관찰하기</title>
-<link rel="stylesheet" href="app.css?v=27">
+<link rel="stylesheet" href="app.css?v=28">
 <style>
   .slips{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
   .slip{border:1.5px dashed #a3abc0;border-radius:12px;padding:14px;display:grid;grid-template-columns:1fr 110px;gap:10px;background:#fff;break-inside:avoid}
@@ -34,9 +34,9 @@
   <div id="view"></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-<script src="config.js?v=27"></script>
-<script src="common.js?v=27"></script>
-<script src="sample.js?v=27"></script>
+<script src="config.js?v=28"></script>
+<script src="common.js?v=28"></script>
+<script src="sample.js?v=28"></script>
 <script>
 const BASE = location.origin + location.pathname.replace(/[^/]*$/, '');
 let OV, REPS = null;
@@ -93,11 +93,11 @@ function parse(g) {
   o.no = d => o.start ? Math.round((new Date(d + 'T00:00:00') - new Date(o.start + 'T00:00:00')) / 864e5) + 1 : null;
   o.rate = (d, id) => { const v = (o.days[d]?.trays || {})[id]; if (!v || v.germ == null) return null; const s = v.seeds ?? o.trays.find(t => t.id === id)?.seeds; return s ? Math.round(1000 * v.germ / s) / 10 : null; };
   o.stat = id => { const pts = o.dl.map(d => ({ n: o.no(d), v: (o.days[d].trays || {})[id] || {}, d })); const last = [...pts].reverse().find(p => p.v.germ != null);
-    const rs = pts.filter(p => p.v.root > 0), r0 = rs[0], r1 = rs[rs.length - 1], sh = pts.filter(p => p.v.shoot > 0), s1 = sh[sh.length - 1];
+    const rs = pts.filter(p => p.n <= (+o.design.rootDay || 3) && p.v.root > 0), r0 = rs[0], r1 = rs[rs.length - 1], sh = pts.filter(p => p.v.shoot > 0), s1 = sh[sh.length - 1];
     return { rate: last ? o.rate(last.d, id) : null, root: r1 ? r1.v.root : null, shoot: s1 ? s1.v.shoot : null, speed: r0 && r1 && r1.n > r0.n ? (r1.v.root - r0.v.root) / (r1.n - r0.n) : null }; };
   const T = o.team, G = o.design;
   o.recs = o.dl.map(d => ({ n: o.no(d), d, t: o.days[d].trays || {} }));
-  o.A = seedAnalysis(o.trays, o.recs);
+  o.A = seedAnalysis(o.trays, o.recs, { rootDay: Math.max(1, Math.min(30, +o.design.rootDay || 3)) });
   o.steps = [
     ['팀', filled(T.no) && (T.members || []).some(m => filled(m.name))],
     ['설계', !!G.exp && filled(G.manip) && filled(G.hypoIf) && o.trays.length >= 2 && o.trays.every(t => filled(t.cond))],
@@ -153,9 +153,9 @@ async function sheetView() {
       <tr>${cols.map(() => o.trays.map(t => `<th>${esc(t.id)}</th>`).join('')).join('')}</tr>
       ${o.dl.map(d => `<tr><td>${o.no(d)}</td><td class="small">${fmtDate(d)}</td>${cols.map(([c]) => o.trays.map(t => { const v = cv(d, t.id, c); return `<td>${v == null ? '' : fx(v, c === 'germ' ? 0 : 1)}</td>`; }).join('')).join('')}<td class="l small">${esc(o.days[d].note || '')}</td></tr>`).join('')}</table></div>
       <div style="margin-top:12px;display:grid;gap:12px"><div>${lineChart({ xs, series: ser('germ'), yLabel: '누적 발아(개)', height: 220 })}</div><div>${lineChart({ xs, series: ser('rate'), yLabel: '발아율(%)', height: 220 })}</div><div>${lineChart({ xs, series: ser('root').map(x => ({ ...x, ys: x.ys.map(v => v == null ? null : v / 10) })), yLabel: '뿌리(cm)', height: 220, fine: .1 })}</div><div>${lineChart({ xs, series: ser('shoot').map(x => ({ ...x, ys: x.ys.map(v => v == null ? null : v / 10) })), yLabel: '줄기(cm)', height: 220, fine: .1 })}</div></div>` : '<p class="muted">아직 관찰 기록이 없어요.</p>'}</div>
-  <div class="card"><h3 style="margin-top:0">탐구 데이터 분석</h3><div class="tbl-wrap"><table class="tbl"><tr><th class="l">쟁반</th><th>발아율</th><th>평균 뿌리 길이</th><th>평균 줄기 길이</th></tr>
+  <div class="card"><h3 style="margin-top:0">탐구 데이터 분석</h3><div class="tbl-wrap"><table class="tbl"><tr><th class="l">쟁반</th><th>발아율</th><th>초기 평균 뿌리 길이</th><th>평균 줄기 길이</th></tr>
     ${o.trays.map(t => { const s = o.stat(t.id); return `<tr><td class="l">쟁반${esc(t.id)} <span class="muted">${esc(t.cond || '')}</span></td><td>${s.rate == null ? '–' : fx(s.rate, 1) + '%'}</td><td>${s.root == null ? '–' : fx(s.root, 1) + ' mm'}</td><td>${s.shoot == null ? '–' : fx(s.shoot, 1) + ' mm'}</td></tr>`; }).join('')}</table></div>
-    <table class="kvt" style="margin-top:12px"><tr><th>발아율</th><td>${para(o.an.rate)}</td></tr><tr><th>평균 뿌리 길이</th><td>${para(o.an.root)}</td></tr><tr><th>평균 줄기 길이</th><td>${para(o.an.shoot || o.an.speed)}</td></tr><tr><th>결론</th><td>${para(o.an.concl)}</td></tr></table></div>
+    <table class="kvt" style="margin-top:12px"><tr><th>발아율</th><td>${para(o.an.rate)}</td></tr><tr><th>초기 평균 뿌리 길이</th><td>${para(o.an.root)}</td></tr><tr><th>평균 줄기 길이</th><td>${para(o.an.shoot || o.an.speed)}</td></tr><tr><th>결론</th><td>${para(o.an.concl)}</td></tr></table></div>
   <div class="card"><h3 style="margin-top:0">통계 검정 <span class="muted small">학생 화면에는 분석을 제출하면 열려요</span></h3>${statsHTML(o.A, { teacher: true })}
     <table class="kvt"><tr><th>학생의 통계 해석</th><td>${para(o.an.stat)}</td></tr></table></div>
   <div class="card"><h3 style="margin-top:0">AI 활용 (통계 해석)</h3><table class="kvt"><tr><th>복사한 질문</th><td>${(o.an.aiUsed || []).map(k => esc(PNAME[k] || k)).join(', ') || '<span class="muted">–</span>'}</td></tr><tr><th>필요한 내용</th><td>${para(o.an.aiUse)}</td></tr><tr><th>필요하지 않은 내용</th><td>${para(o.an.aiDrop)}</td></tr>
@@ -178,7 +178,7 @@ async function allView() {
   const gs = rs.map(g => ({ g, o: parse(g) })).filter(x => x.o.trays.length);
   if (!gs.length) return $('#view').innerHTML = empty('아직 탐구 설계를 마친 모둠이 없어요.');
   const maxT = Math.max(...gs.map(x => x.o.trays.length)), ids = ['A', 'B', 'C', 'D', 'E', 'F'].slice(0, maxT);
-  const met = { rate: ['최종 발아율', '%', 0, t => t.rate], t50: ['절반 발아일', '일차', 0, t => t.t50], mgt: ['평균 발아 일수', '일', 0, t => t.mgt], root: ['마지막 평균 뿌리 길이', 'cm', 0.1, (t, o) => { const s = o.stat(t.id); return s.root == null ? null : s.root / 10; }], shoot: ['마지막 평균 줄기 길이', 'cm', 0.1, (t, o) => { const s = o.stat(t.id); return s.shoot == null ? null : s.shoot / 10; }] };
+  const met = { rate: ['최종 발아율', '%', 0, t => t.rate], t50: ['절반 발아일', '일차', 0, t => t.t50], mgt: ['평균 발아 일수', '일', 0, t => t.mgt], root: ['초기 평균 뿌리 길이', 'cm', 0.1, (t, o) => { const s = o.stat(t.id); return s.root == null ? null : s.root / 10; }], shoot: ['마지막 평균 줄기 길이', 'cm', 0.1, (t, o) => { const s = o.stat(t.id); return s.shoot == null ? null : s.shoot / 10; }] };
   const M = met[allM], trayOf = (x, id) => x.o.A.trays.find(t => t.id === id);
   const sig = p => p == null ? '<span class="muted">–</span>' : `<span class="sig ${p < .05 ? 'yes' : 'no'}" style="padding:3px 9px;font-size:12px">${p < .05 ? '유의' : '–'}</span> <span class="small muted">${pTxt(p)}</span>`;
   // 같은 실험끼리 묶기
@@ -212,7 +212,7 @@ async function allView() {
   const dl = (name, rows) => { const blob = new Blob(['\ufeff' + rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n')], { type: 'text/csv' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); };
   $('#allCsv').onclick = () => { const rows = [['학급', '모둠', '실험', '쟁반', '조건', '일차', '날짜', '온도', '물(mL)', '씨앗', '발아(1=발아)', '뿌리(mm)', '줄기(mm)', '쟁반 누적 발아', '쟁반 발아율(%)', '쟁반 평균 뿌리(mm)', '쟁반 평균 줄기(mm)']];
     gs.forEach(x => x.o.dl.forEach(d => x.o.trays.forEach(t => { const v = (x.o.days[d].trays || {})[t.id] || {}, n = v.seeds ?? t.seeds ?? 20;
-      for (let i = 0; i < n; i++) rows.push([x.g.className, x.g.nickname, EXPN[x.o.design.exp] || '', t.id, t.cond || '', x.o.no(d), d, v.temp ?? '', v.water ?? '', `${t.id}-${i + 1}`, v.g ? ((v.g[i]) ? 1 : 0) : '', (v.roots || [])[i] ?? '', (v.shoots || [])[i] ?? '', v.germ ?? '', x.o.rate(d, t.id) ?? '', v.root ?? '', v.shoot ?? '']); })));
+      for (let i = 0; i < n; i++) rows.push([x.g.className, x.g.nickname, EXPN[x.o.design.exp] || '', t.id, t.cond || '', x.o.no(d), d, v.temp ?? '', v.water ?? '', `${t.id}-${i + 1}`, v.g ? ((v.g[i]) ? 1 : 0) : '', (v.roots || [])[i] === 'x' ? '못잼' : (v.roots || [])[i] ?? '', (v.shoots || [])[i] ?? '', v.germ ?? '', x.o.rate(d, t.id) ?? '', v.root ?? '', v.shoot ?? '']); })));
     dl('무씨발아_전체원자료_씨앗별.csv', rows); };
   $('#sumCsv').onclick = () => { const rows = [['학급', '모둠', '실험', '쟁반', '조건', '발아율(%)', '절반 발아일', '평균 발아 일수', '뿌리(mm)', '줄기(mm)', '발아율 p', '발아 속도 p', '뿌리 길이 p', '줄기 길이 p']];
     gs.forEach(x => x.o.A.trays.forEach(t => { const st = x.o.stat(t.id); rows.push([x.g.className, x.g.nickname, EXPN[x.o.design.exp] || '', t.id, t.cond || '', t.rate == null ? '' : t.rate.toFixed(1), t.t50 ?? '', t.mgt == null ? '' : t.mgt.toFixed(2), st.root ?? '', st.shoot ?? '', x.o.A.germ?.p?.toFixed(4) ?? '', x.o.A.speed?.p?.toFixed(4) ?? '', x.o.A.root?.p?.toFixed(4) ?? '', x.o.A.shoot?.p?.toFixed(4) ?? '']); }));
@@ -239,7 +239,7 @@ function growBlock(o, T, ph) {
 /* 일차별 그래프: 모둠·쟁반 골라 보기 */
 function trendCard(gs) {
   const MET = { rate: ['발아율', '%', 0, (o, d, id) => o.rate(d, id)], germ: ['누적 발아 수', '개', 0, (o, d, id) => ((o.days[d].trays || {})[id] || {}).germ ?? null],
-    root: ['평균 뿌리 길이', 'cm', 0.1, (o, d, id) => { const v = ((o.days[d].trays || {})[id] || {}).root; return v == null ? null : v / 10; }],
+    root: ['초기 평균 뿌리 길이', 'cm', 0.1, (o, d, id) => { const v = ((o.days[d].trays || {})[id] || {}).root; return v == null ? null : v / 10; }],
     shoot: ['평균 줄기 길이', 'cm', 0.1, (o, d, id) => { const v = ((o.days[d].trays || {})[id] || {}).shoot; return v == null ? null : v / 10; }] };
   const M = MET[TG.m], ids = [...new Set(gs.flatMap(x => x.o.trays.map(t => t.id)))].sort();
   const G = gs.filter(x => !TG.g || String(x.g.id) === TG.g), T = TG.t ? [TG.t] : ids;
@@ -265,7 +265,7 @@ function trendCard(gs) {
 function research(gs, ph) {
   const n = gs.length, f1 = v => fx(v, 1), pct = (a, b) => b ? Math.round(a / b * 100) : 0;
   const trays = gs.flatMap(x => x.o.A.trays.map(t => ({ ...t, g: x, st: x.o.stat(t.id) })));
-  const seeds = trays.reduce((s, t) => s + (t.seeds || 0), 0), roots = gs.reduce((s, x) => s + x.o.dl.reduce((q, d) => q + Object.values(x.o.days[d].trays || {}).reduce((w, v) => w + (v.roots || []).concat(v.shoots || []).filter(r => r != null && r !== '').length, 0), 0), 0);
+  const seeds = trays.reduce((s, t) => s + (t.seeds || 0), 0), roots = gs.reduce((s, x) => s + x.o.dl.reduce((q, d) => q + Object.values(x.o.days[d].trays || {}).reduce((w, v) => w + (v.roots || []).concat(v.shoots || []).filter(r => r != null && r !== '' && r !== 'x').length, 0), 0), 0);
   const obs = gs.reduce((s, x) => s + x.o.dl.length, 0), wroteStat = gs.filter(x => filled(x.o.an.stat)).length, links = gs.filter(x => /^https?:\/\//.test(x.o.an.aiLink || '')).length;
   const kpi = [[n + '모둠', '탐구 설계를 마친 모둠'], [trays.length + '개', '비교한 쟁반'], [seeds + '개', '관찰한 무씨'], [obs + '일', '모둠별 관찰 기록 합계'], [roots + '개', '개체별 뿌리·줄기 길이 측정값'], [ph.length + '장', '관찰 사진'], [`${wroteStat}/${n}`, '통계 해석을 쓴 모둠'], [`${links}/${n}`, 'AI 대화 링크 제출']];
   const finds = [];
@@ -297,7 +297,7 @@ function research(gs, ph) {
   if (c) {
     const s = Math.abs(c.r) >= .7 ? '강한' : Math.abs(c.r) >= .4 ? '중간 정도의' : '약한';
     finds.push({ t: '싹이 잘 트는 조건과 잘 자라는 조건은 같을까',
-      p: `모든 쟁반 ${c.n}개에서 최종 발아율과 마지막 평균 뿌리 길이 사이에는 ${s} ${c.r >= 0 ? '양의' : '음의'} 상관이 있었다(r = ${fx(c.r, 2)}, ${pTxt(c.p)}). ` +
+      p: `모든 쟁반 ${c.n}개에서 최종 발아율과 초기 평균 뿌리 길이 사이에는 ${s} ${c.r >= 0 ? '양의' : '음의'} 상관이 있었다(r = ${fx(c.r, 2)}, ${pTxt(c.p)}). ` +
         (Math.abs(c.r) < .4 ? '발아가 잘 되는 조건이 곧 생장에도 좋은 조건은 아니었다. 학생들이 “발아”와 “생장”을 나누어 해석해야 하는 근거가 된다.' : '발아가 잘 된 쟁반일수록 뿌리도 잘 자라는 경향이 있었다.') +
         (c2 ? ` 발아가 빨랐던 쟁반일수록 뿌리가 ${c2.r < 0 ? '길었다' : '짧았다'}(평균 발아 일수와 뿌리 길이 r = ${fx(c2.r, 2)}, ${pTxt(c2.p)}).` : ''), ev: '피어슨 상관분석, 쟁반 단위' });
   }

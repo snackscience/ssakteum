@@ -737,3 +737,13 @@ ul.cauls,ol.safe{margin:0;padding-left:20px;line-height:1.85;font-size:14px}
 .realfig{margin:12px auto 0;max-width:860px}.realfig img{display:block;width:100%;border-radius:14px;border:1px solid var(--line)}
 .realfig figcaption{font-size:13px;color:var(--ink);margin-top:6px;line-height:1.5}.realfig figcaption span{display:block;font-size:11.5px;color:var(--muted)}
 .realfig figcaption a{color:var(--pri)}
+
+.rin{display:flex;gap:3px;align-items:stretch}.rin .in{flex:1;min-width:0}
+.nmb{border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:8px;font-size:11px;font-weight:700;padding:0 6px;cursor:pointer;white-space:nowrap;font-family:inherit}
+.nmb.on{background:#fff4e5;border-color:#f0b46a;color:#b45309;width:100%;padding:6px 4px}
+span.nmb{display:inline-block;padding:1px 6px;cursor:default}
+.cmpt .rin .nmb{padding:0 5px}.cmpt td .nmb.on{min-width:56px}
+.rootbar{margin:10px 0;padding:10px 12px;border-radius:12px;background:#eef4ff;font-size:13px;line-height:1.7;color:var(--ink)}
+.rootbar.off{background:#fff4e5}
+.rootbar .in{width:56px;display:inline-block;padding:3px 6px;margin:0 3px;text-align:center}
+.sd .rin{flex-direction:column;gap:3px}.sd .rin .nmb{padding:3px 0;font-size:10.5px}.sd .nmb.on{padding:7px 4px;font-size:12px}
