@@ -368,6 +368,12 @@ VIEWS.theory = function () {
     <tr><th>무씨의 구조</th><td><b>종피</b>: 씨앗의 내부를 보호합니다.<br><b>떡잎</b>: 발아와 초기 생장에 필요한 양분을 저장하고 공급합니다.<br><b>배</b>: 새로운 식물체로 자라는 부분으로 어린뿌리, 어린줄기 등을 포함합니다.</td></tr></table>
     <img class="figure" src="img/seed-diagram.svg?v=5" alt="무씨의 구조와 기능(종피, 떡잎, 어린눈, 어린줄기, 어린뿌리), 종단면과 횡단면, 싹이 트고 자라는 과정, 뿌리와 줄기 길이 재는 곳">
     <details style="margin-top:10px"><summary class="small" style="cursor:pointer;color:var(--pri);font-weight:700">활동지 원래 그림 보기</summary><img class="figure" src="img/seed.jpg" alt="활동지의 무씨 구조 그림"></details></div>
+  <div class="sec"><h3>실제 무씨 모습</h3>
+    <div class="muted small">위 그림은 구조를 알아보기 쉽게 단순하게 그린 것이에요. 실제 무씨는 아래처럼 생겼어요.</div>
+    <figure class="realfig"><img src="https://upload.wikimedia.org/wikipedia/commons/e/ef/Raphanus_sativus_seeds.jpg" alt="무씨 6개를 확대해서 찍은 사진" loading="lazy" onerror="this.closest('figure').style.display='none'">
+      <figcaption>무씨 확대 사진. 붉은 갈색이고 겉에 잔그물 무늬가 있어요..<span>사진: Steve Hurst, USDA-NRCS PLANTS Database (퍼블릭 도메인) · <a href="https://commons.wikimedia.org/wiki/File:Raphanus_sativus_seeds.jpg" target="_blank" rel="noopener">위키미디어 공용</a></span></figcaption></figure>
+    <img class="figure" src="img/seed-real.svg?v=1" alt="실제 모습에 가깝게 그린 무씨: 겉모습, 씨껍질을 벗겨 꺼낸 배, 종단면, 횡단면" loading="lazy">
+    <div class="muted small" style="margin-top:8px">직접 확인해 보세요: 무씨를 물에 하룻밤 불린 뒤 칼로 반을 갈라 돋보기로 보면 접힌 떡잎과 어린뿌리를 볼 수 있어요. 칼을 쓸 때는 선생님과 함께해요.</div></div>
   <div class="sec"><h3>탐구 데이터 계산 방법</h3><div class="formulas">
     <div><b>발아율(%)</b> = 발아한 씨앗 수 ÷ 전체 씨앗 수 × 100</div>
     <div><b>평균 뿌리 길이(mm)</b> = 뿌리 길이의 합 ÷ 측정한 개체 수<div class="muted small">뿌리와 줄기가 만나는 곳부터 뿌리 끝까지 재요. 줄기가 나오기 전에는 씨앗이 붙은 곳부터 재요.</div></div>
