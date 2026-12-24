@@ -5,6 +5,7 @@
 <title>로그인 · 싹·틔·움 탐구</title>
 <link rel="stylesheet" href="app.css">
 <style>
+.remember{display:flex;align-items:center;gap:8px;margin:12px 0 2px;font-size:14px;font-weight:600;color:var(--ink);cursor:pointer;flex-wrap:wrap}.remember input{width:18px;height:18px;accent-color:var(--pri)}.remember small{font-weight:400;color:var(--muted);font-size:12px}
   .sample-link{display:block;margin-top:14px;padding:12px 14px;border:1.5px dashed #93c5fd;border-radius:14px;background:#eff6ff;color:#1e40af;text-decoration:none}
   .sample-link span{display:block;font-size:12.5px;color:#475569;margin-top:2px}.sample-link:hover{background:#dbeafe}
   body{background:#eef0f5}
@@ -97,6 +98,7 @@
           <label class="f">별명</label><input class="in" id="nick" autocomplete="off" autocorrect="off" spellcheck="false" required>
           <div class="help">실명이 아니라 선생님이 정해 준 별명(모둠 이름)을 씁니다.</div>
           <label class="f">PIN (숫자 6자리)</label><div class="pw"><input class="in" id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required><button type="button" class="eye" aria-label="PIN 보기"></button></div>
+          <label class="remember"><input type="checkbox" id="remS"> 학급 코드와 별명 기억하기 <small>(이 기기에만 저장, PIN은 저장하지 않아요)</small></label>
           <div class="err" id="es"></div>
           <button class="btn pri big">들어가기</button>
         </form>
@@ -117,6 +119,10 @@
 <script>
   sessionStorage.removeItem('ssak_sample');
   const u = new URL(location.href);
+  const REM = 'ssak_remember';
+  try { const r = JSON.parse(localStorage.getItem(REM) || 'null'); if (r) { $('#code').value = r.code || ''; $('#nick').value = r.nick || ''; $('#remS').checked = true; } } catch (e) {}
+  if ($('#remS').checked && $('#code').value && $('#nick').value) setTimeout(() => $('#pin').focus(), 50);
+  $('#remS').onchange = e => { if (!e.target.checked) try { localStorage.removeItem(REM); } catch (er) {} };
   if (u.searchParams.get('code')) $('#code').value = u.searchParams.get('code');
   if (u.searchParams.get('nick')) $('#nick').value = u.searchParams.get('nick');
   const BASE = location.origin + location.pathname.replace(/[^/]*$/, '');
@@ -129,7 +135,8 @@
   });
   api('/api/me').then(m => { if (m.role === 'student') location.href = 'student.html'; if (m.role === 'teacher') location.href = 'teacher.html'; }).catch(() => {});
   $('#fs').onsubmit = async e => { e.preventDefault(); $('#es').textContent = '';
-    try { await api('/api/login/student', { method: 'POST', body: { code: $('#code').value, nickname: $('#nick').value, pin: $('#pin').value } }); location.href = 'student.html'; }
+    try { await api('/api/login/student', { method: 'POST', body: { code: $('#code').value, nickname: $('#nick').value, pin: $('#pin').value } });       try { if ($('#remS').checked) localStorage.setItem(REM, JSON.stringify({ code: $('#code').value.trim(), nick: $('#nick').value.trim() })); else localStorage.removeItem(REM); } catch (er) {}
+      location.href = 'student.html'; }
     catch (er) { $('#es').textContent = er.message; } };
   $('#ft').onsubmit = async e => { e.preventDefault(); $('#et').textContent = '';
     const tid = $('#tid').value.trim(), tpw = $('#tpw').value.replace(/^\s+|\s+$/g, '');
