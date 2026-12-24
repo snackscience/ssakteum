@@ -8,7 +8,7 @@
   .slips{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
   .slip{border:1.5px dashed #a3abc0;border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:1fr 118px;gap:12px;align-items:center;background:#fff;break-inside:avoid;page-break-inside:avoid}
   .slip-h{font-size:13.5px;font-weight:800;color:#1d4ed8;margin-bottom:6px}
-  .slip-t{border-collapse:collapse;width:100%}
+  .slip-t{border-collapse:collapse;width:100%;table-layout:auto}
   .slip-t th{text-align:left;font-size:11.5px;font-weight:700;color:#64748b;padding:2px 10px 2px 0;white-space:nowrap;width:1%;vertical-align:middle}
   .slip-t td{font-size:15px;font-weight:800;color:#0f1e3d;padding:2px 0;word-break:break-all;vertical-align:middle}
   .slip-t td.url{font-size:11.5px;font-weight:700;color:#334155}
@@ -21,8 +21,14 @@
     body.printing-slips .card:not(.slip-card),body.printing-slips .tsample,body.printing-slips header,body.printing-slips .tabs{display:none!important}
     body.printing-slips .wrap{padding:0!important;max-width:none!important}
     body.printing-slips .slip-card{border:0!important;box-shadow:none!important;padding:0!important;margin:0!important;background:none!important}
-    .slips{grid-template-columns:repeat(2,1fr);gap:4mm}
-    .slip{height:52mm;box-sizing:border-box;padding:3.5mm 4mm;border-radius:3mm}
+    html,body{width:auto!important;min-width:0!important;margin:0!important;padding:0!important;overflow:visible!important}
+    body.printing-slips .wrap,body.printing-slips main,body.printing-slips #view{width:auto!important;min-width:0!important;max-width:none!important;margin:0!important;padding:0!important}
+    .slips{grid-template-columns:repeat(2,83mm)!important;gap:4mm!important;width:170mm;margin:0 auto}
+    .slip{width:83mm;height:52mm;box-sizing:border-box;padding:3.5mm 3.5mm 3.5mm 4mm;border-radius:3mm;grid-template-columns:minmax(0,1fr) 27mm;gap:2.5mm;overflow:hidden}
+    .slip-l,.slip-r{min-width:0}
+    .slip .qrb{width:25mm;height:25mm}.slip .qrb img,.slip .qrb canvas{width:25mm!important;height:25mm!important}
+    .slip-h{font-size:10.5pt;white-space:nowrap}.slip-t th{font-size:8.5pt}.slip-t td{font-size:11pt}.slip-t td.pin{font-size:14pt;letter-spacing:2.5px}
+    .slip .pv{font-size:7.5pt}
   }
 </style>
 </head>
@@ -374,7 +380,7 @@ function manageView() {
     <button class="btn pri" data-mkg="${c.id}" style="margin-top:10px">모둠 만들고 PIN 받기</button></div>`; }).join('')}
   ${lastPins ? `<div class="card slip-card"><div class="row noprint"><h2 style="flex:1">로그인 쪽지</h2><button class="btn pri sm" id="printSlips">쪽지 인쇄</button></div>
     <div class="warn noprint" style="margin:10px 0">오른쪽 위 「쪽지 인쇄」를 누르면 A4 한 장에 10장씩 나와요. PIN은 지금 한 번만 보여요. 인쇄하거나 적어 두세요. 잊어버리면 「PIN 새로 만들기」로 다시 만들 수 있어요.</div>
-    <div class="slips">${lastPins.made.filter(m => m.pin).map((m, i) => `<div class="slip"><div class="slip-l"><div class="slip-h">싹·틔·움 무씨 발아 · 로그인 쪽지</div>
+    <div class="slips">${lastPins.made.filter(m => m.pin).map((m, i) => `<div class="slip"><div class="slip-l"><div class="slip-h">싹·틔·움 로그인 쪽지</div>
       <table class="slip-t"><tr><th>학급 코드</th><td>${esc(lastPins.code)}</td></tr><tr><th>별명</th><td>${esc(m.nickname)}</td></tr><tr><th>PIN</th><td class="pin">${m.pin}</td></tr></table>
       <div class="pv">개인정보(실명, 전화번호 등)를 입력하지 마세요.</div></div><div class="slip-r"><div class="qrb" id="q${i}"></div><div class="pv">QR로 열면 학급 코드와 별명이 채워져요.<br>PIN은 직접 입력!</div></div></div>`).join('')}</div>
     ${lastPins.made.some(m => m.error) ? `<p class="small" style="color:#b42318">만들지 못한 별명: ${lastPins.made.filter(m => m.error).map(m => esc(m.nickname)).join(', ')} </p>` : ''}</div>` : ''}
