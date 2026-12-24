@@ -162,6 +162,14 @@ function buildTeacherSample() {
       data.grow = JSON.stringify({ moved: add(13), what: '튼튼한 3개를 한 사람에 하나씩', note: '' });
       names[gi].forEach((nm, mi) => { const ml = logs.map(l => ({ ...l, h: Math.round(l.h * (0.85 + rnd() * .3)) })); data['gm_' + mi] = JSON.stringify({ logs: ml, by: nm, at: '2026-12-23T20:00' });
         ml.forEach(l => photos.push({ id: pid++, group_id: gi + 1, nickname: nick, date: l.date, cond_id: 'P' + (mi + 1), cond_name: '화분·' + nm, url: potSVG(l.h, l.leaf, pid), caption: '' })); }); }
+    const RFS = {
+      design: ['조작 변인과 통제 변인을 나누는 것이 처음에는 헷갈렸지만 쟁반마다 하나만 다르게 해야 비교할 수 있다는 것을 알았다.', '가설을 세울 때 까닭까지 쓰니까 실험을 왜 하는지 분명해졌다.', '모둠원과 조건을 정하면서 물의 양을 얼마나 다르게 할지 의견이 달라서 이야기를 많이 나누었다.'],
+      journal: ['매일 같은 시간에 관찰하는 것이 생각보다 어려웠지만 날마다 뿌리가 길어지는 것이 신기했다.', '뿌리 길이를 자로 재는 것이 어려워서 모눈종이를 깔고 쟀더니 훨씬 정확해졌다.', '뿌리가 솜에 파고들어서 길이를 잴 수 없는 씨앗이 생겼다. 그래서 초기까지만 재는 까닭을 알았다.', '발아한 씨앗을 세다가 헷갈려서 번호를 붙이니 실수가 줄었다.'],
+      analysis: ['그래프로 그려 보니 쟁반 사이의 차이가 한눈에 보였다.', '평균만 보면 차이가 커 보였는데 씨앗마다 길이가 많이 달라서 평균만 믿으면 안 된다는 것을 알았다.', '발아율은 비슷했지만 뿌리 길이는 많이 달라서 발아와 생장은 다르게 봐야 한다고 생각했다.'],
+      stats: ['p값이 0.05보다 작으면 우연으로 보기 어렵다는 뜻이라는 것을 AI에게 물어보고 이해했다.', 'AI가 실험을 더 크게 하라고 했지만 우리 상황에서는 할 수 없어서 그 부분은 뺐다.', 'AI의 설명을 그대로 쓰지 않고 우리 데이터와 맞는지 확인하면서 고쳐 썼다.'],
+      grow: ['화분으로 옮긴 뒤 시들어서 걱정했는데 며칠 지나니 본잎이 나왔다.', '집에서 매일 키를 재면서 식물이 자라는 속도가 날마다 다르다는 것을 알았다.']
+    };
+    if (prog >= 2) Object.entries(RFS).forEach(([pg, arr], pi) => { if (pg === 'stats' && prog < 3) return; if (pg === 'grow' && prog < 3) return; names[gi].forEach((nm, mi) => { if ((gi + mi + pi) % 3 === 2) return; data[`rf_${pg}_${mi}`] = arr[(gi + mi) % arr.length]; }); });
     const g = { id: gi + 1, nickname: nick, sort: gi, class_id: 1, code: 'SAMPLE', className: '샘플 · 3학년 2반' };
     groups.push({ ...g, photos: photos.filter(p => p.group_id === g.id).length, plan: {}, records: 0 });
     reports.push({ ...g, data, updated_at: '2026-12-12T16:20:00' });

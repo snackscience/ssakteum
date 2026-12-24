@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>교사 · 싹틔움 무씨 발아 관찰하기</title>
-<link rel="stylesheet" href="app.css?v=32">
+<link rel="stylesheet" href="app.css?v=33">
 <style>
   .slips{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
   .slip{border:1.5px dashed #a3abc0;border-radius:12px;padding:14px;display:grid;grid-template-columns:1fr 110px;gap:10px;background:#fff;break-inside:avoid}
@@ -27,6 +27,7 @@
   <div class="tabs" id="mainTabs">
     <button class="tab" data-v="status">모둠 현황</button>
     <button class="tab" data-v="all">전체 데이터</button>
+    <button class="tab" data-v="research">연구대회 분석</button>
     <button class="tab" data-v="sheet">모둠별 활동지</button>
     <button class="tab" data-v="photos">사진</button>
     <button class="tab" data-v="manage">학급·모둠 관리</button>
@@ -34,9 +35,10 @@
   <div id="view"></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-<script src="config.js?v=32"></script>
-<script src="common.js?v=32"></script>
-<script src="sample.js?v=32"></script>
+<script src="config.js?v=33"></script>
+<script src="common.js?v=33"></script>
+<script src="sample.js?v=33"></script>
+<script src="research.js?v=33"></script>
 <script>
 const BASE = location.origin + location.pathname.replace(/[^/]*$/, '');
 let OV, REPS = null;
@@ -71,7 +73,7 @@ function route() {
   RID++;
   if (v !== 'manage') $('#view').innerHTML = '<div class="card"><p class="muted">불러오는 중…</p></div>';
   $$('#mainTabs .tab').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-  ({ status: statusView, all: allView, sheet: sheetView, photos: photosView, manage: manageView }[v] || statusView)();
+  ({ status: statusView, all: allView, research: researchView, sheet: sheetView, photos: photosView, manage: manageView }[v] || statusView)();
 }
 const empty = msg => `<div class="card"><p class="muted">${msg}</p></div>`;
 
