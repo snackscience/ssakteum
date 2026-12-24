@@ -99,23 +99,46 @@ let saveT = null, saving = false, again = false;
 function setSave(st, extra = '') {
   const el = $('#saveSt'); if (!el) return;
   el.className = 'ab-pill save ' + st;
-  el.textContent = { idle: '저장할 내용 없음', dirty: '저장 대기 중…', saving: '저장 중…', saved: '저장됨' + extra, error: '저장 안 됨 · 다시 시도' }[st];
+  el.textContent = { idle: '저장할 내용 없음', dirty: '저장 대기 중…', saving: '저장 중…', saved: '저장됨' + extra, error: '저장 대기 · 곧 다시 보내요' }[st];
 }
-function dirty() { setSave('dirty'); clearTimeout(saveT); saveT = setTimeout(saveNow, 1200); }
+/* 자동 저장: 고친 뒤 1.2초 지나면 바뀐 칸만 서버로 보내요.
+   못 보낸 내용은 이 기기에 임시로 보관했다가, 인터넷이 돌아오거나 다시 열면 이어서 보내요. */
+let retryN = 0, retryT = null;
+const pendKey = () => 'ssak_pending_' + (ME && ME.group ? ME.group.id : 'x');
+const pendingPatch = () => { const all = docData(), patch = {}; Object.keys(all).forEach(k => { if (all[k] !== SAVED[k]) patch[k] = all[k]; }); return patch; };
+function keepLocal() { if (SAMPLE_MODE || !ME) return; try { const p = pendingPatch(); if (Object.keys(p).length) localStorage.setItem(pendKey(), JSON.stringify({ at: Date.now(), patch: p })); else localStorage.removeItem(pendKey()); } catch (e) {} }
+function dirty() { setSave('dirty'); clearTimeout(saveT); saveT = setTimeout(saveNow, 1200); clearTimeout(dirty._k); dirty._k = setTimeout(keepLocal, 300); }
 async function saveNow() {
-  clearTimeout(saveT);
+  clearTimeout(saveT); clearTimeout(retryT);
   if (SAMPLE_MODE) { setSave('saved', ' (샘플·저장 안 함)'); return; }
   if (saving) { again = true; return; }
   saving = true; setSave('saving');
   try {
-    const all = docData(), patch = {}; Object.keys(all).forEach(k => { if (all[k] !== SAVED[k]) patch[k] = all[k]; });
-    if (Object.keys(patch).length) { await api('/api/report', { method: 'PUT', body: { patch } }); Object.assign(SAVED, patch); }
-    setSave('saved'); Object.keys(patch).forEach(k => { if (k.startsWith('rf_')) { const st = $('#rfst_' + k.slice(3)); if (st) st.textContent = '저장됨'; } });
+    const patch = pendingPatch();
+    if (Object.keys(patch).length) { keepLocal(); await api('/api/report', { method: 'PUT', body: { patch } }); Object.assign(SAVED, patch); }
+    retryN = 0; keepLocal(); setSave('saved'); Object.keys(patch).forEach(k => { if (k.startsWith('rf_')) { const st = $('#rfst_' + k.slice(3)); if (st) st.textContent = '저장됨'; } });
   }
-  catch (e) { setSave('error'); toast(e.message); }
+  catch (e) {
+    const permanent = /너무 길어요|예전 버전|제출한/.test(e.message);
+    setSave('error'); toast(permanent ? e.message : '저장하지 못했어요. 내용은 이 기기에 보관했고 곧 다시 보내요.'); keepLocal();
+    if (!permanent && retryN < 8) { const wait = [3, 6, 10, 20, 30, 60, 60, 60][retryN++] * 1000; retryT = setTimeout(saveNow, wait); }
+  }
   saving = false; if (again) { again = false; saveNow(); }
 }
-window.addEventListener('beforeunload', e => { if ($('#saveSt')?.classList.contains('dirty')) { saveNow(); e.preventDefault(); e.returnValue = ''; } });
+const flushSave = () => { if (SAMPLE_MODE) return; keepLocal(); if (Object.keys(pendingPatch()).length) saveNow(); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
+window.addEventListener('pagehide', flushSave);
+window.addEventListener('online', () => { retryN = 0; flushSave(); });
+window.addEventListener('beforeunload', e => { keepLocal(); if (Object.keys(pendingPatch()).length && !SAMPLE_MODE) { saveNow(); e.preventDefault(); e.returnValue = ''; } });
+function restoreLocal() {
+  if (SAMPLE_MODE) return;
+  let P; try { P = JSON.parse(localStorage.getItem(pendKey()) || 'null'); } catch (e) {}
+  if (!P || !P.patch || Date.now() - P.at > 14 * 864e5) { try { localStorage.removeItem(pendKey()); } catch (e) {} return; }
+  const S = REPORT.data || {}, keys = Object.keys(P.patch).filter(k => P.patch[k] !== S[k]);
+  if (!keys.length) { try { localStorage.removeItem(pendKey()); } catch (e) {} return; }
+  const base = { ...SAVED }; keys.forEach(k => REPORT.data[k] = P.patch[k]); loadDoc(); SAVED = base;
+  toast('저장하지 못했던 내용을 찾아서 이어서 저장해요.'); dirty();
+}
 
 // data-k="design.topic" 처럼 경로로 묶어요 (숫자는 data-num)
 function getPath(obj, path) { return path.split('.').reduce((o, k) => o == null ? o : o[k], obj); }
@@ -244,7 +267,7 @@ async function boot() {
     SAMPLE_MODE = true; sessionStorage.setItem('ssak_sample', '1');
     const s = buildSample(); s.me._real = !!real; ME = s.me; REPORT = s.report; PHOTOS = s.photos;
   } else { ME = real.me; REPORT = real.report; PHOTOS = real.photos; }
-  REPORT.data ||= {}; loadDoc();
+  REPORT.data ||= {}; loadDoc(); restoreLocal();
   $('#sampleTg').checked = SAMPLE_MODE; document.body.classList.toggle('sample', SAMPLE_MODE);
   $('#sampleTg').onchange = e => {
     if (e.target.checked) { if (!confirm('샘플 보기를 켤까요?\n완성된 예시 모둠의 활동지를 볼 수 있어요. 샘플에서 고친 내용은 저장되지 않아요.')) return e.target.checked = false; sessionStorage.setItem('ssak_sample', '1'); }
