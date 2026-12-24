@@ -18,7 +18,7 @@ const EXPS = [
 const ROLES = ['무씨 환경 관리(물주기, 실험 환경 관리)', '노트북 기록', '워크북 기록'];
 const MATERIALS = ['쟁반', '무씨 40개(각 쟁반 20개씩)', '자', '핀셋', '비커', '루페', '워크북', '노트북, 스마트폰'];
 const SAFETY = ['실험에 사용하는 씨앗과 재배 용액은 먹거나 맛보지 않습니다.', '곰팡이가 발생한 씨앗은 맨손으로 만지거나 냄새를 맡지 않습니다.', '실험이 끝나면 실험 기구와 주변을 정리하고 손을 깨끗하게 씻습니다.'];
-const CAUTIONS = ['가능한 한 매일 같은 시각에 관찰합니다.', '어린뿌리가 2mm 이상 나온 씨앗을 발아한 것으로 판단합니다.', '뿌리 길이는 뿌리가 솜에 파고들기 전, 정한 날까지만 잽니다. 뿌리 끝이 솜 속으로 들어가 안 보이는 씨앗은 ‘못 잼’으로 표시합니다.', '초기 평균 뿌리 길이와 평균 줄기 길이는 발아한 씨앗 중 잰 씨앗만으로 계산합니다.', '사진은 동일한 방향과 거리에서 눈금자와 함께 촬영합니다.', '아직 관찰할 수 없는 항목은 ‘미발생’으로 기록합니다.'];
+const CAUTIONS = ['가능한 한 매일 같은 시각에 관찰합니다.', '어린뿌리가 2mm 이상 나온 씨앗을 발아한 것으로 판단합니다.', '뿌리 길이는 뿌리가 솜에 파고들기 전, 정한 날까지만 잽니다. 뿌리 끝이 솜 속으로 들어가 안 보이는 씨앗은 칸을 비워 둡니다(앱이 ‘못 잼’으로 셉니다).', '초기 평균 뿌리 길이와 평균 줄기 길이는 발아한 씨앗 중 잰 씨앗만으로 계산합니다.', '사진은 동일한 방향과 거리에서 눈금자와 함께 촬영합니다.', '아직 관찰할 수 없는 항목은 ‘미발생’으로 기록합니다.'];
 const OBS = [['seed', '씨앗 및 뿌리의 변화'], ['stem', '줄기 및 떡잎의 변화'], ['etc', '색깔 및 기타 특징']];
 const NUMS = [['temp', '온도(℃)', 0.1], ['water', '오늘 공급한 물 또는 용액의 양(mL)', 0.1]];
 const TRAY_IDS = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -376,7 +376,7 @@ VIEWS.theory = function () {
     <div class="muted small" style="margin-top:8px">직접 확인해 보세요: 무씨를 물에 하룻밤 불린 뒤 칼로 반을 갈라 돋보기로 보면 접힌 떡잎과 어린뿌리를 볼 수 있어요. 칼을 쓸 때는 선생님과 함께해요.</div></div>
   <div class="sec"><h3>탐구 데이터 계산 방법</h3><div class="formulas">
     <div><b>발아율(%)</b> = 발아한 씨앗 수 ÷ 전체 씨앗 수 × 100</div>
-    <div><b>초기 평균 뿌리 길이(mm)</b> = 뿌리 길이의 합 ÷ 측정한 개체 수<div class="muted small">뿌리와 줄기가 만나는 곳부터 뿌리 끝까지 재요. 줄기가 나오기 전에는 씨앗이 붙은 곳부터 재요. 뿌리가 솜에 파고들기 전, 정한 날(기본 3일차)까지만 재고 그날 값으로 비교해요. 뿌리 끝이 안 보이는 씨앗은 ‘못 잼’으로 표시하고 평균에서 빼요.</div></div>
+    <div><b>초기 평균 뿌리 길이(mm)</b> = 뿌리 길이의 합 ÷ 측정한 개체 수<div class="muted small">뿌리와 줄기가 만나는 곳부터 뿌리 끝까지 재요. 줄기가 나오기 전에는 씨앗이 붙은 곳부터 재요. 뿌리가 솜에 파고들기 전, 정한 날(기본 3일차)까지만 재고 그날 값으로 비교해요. 뿌리 끝이 안 보이는 씨앗은 칸을 비워 두면 평균에서 빠져요.</div></div>
     <div><b>평균 줄기 길이(mm)</b> = 줄기 길이의 합 ÷ 측정한 개체 수<div class="muted small">뿌리와 줄기가 만나는 곳부터 떡잎이 붙은 곳까지(배축) 재요. 뿌리와 줄기의 경계는 굵기나 색이 달라지는 곳이에요.</div></div></div>
     <div class="tip">쟁반마다 씨앗 20개에 A-1부터 A-20까지 번호를 붙이고, 매일 같은 씨앗을 같은 번호로 재요. 관찰 일지에 씨앗별로 발아와 길이를 적으면 발아율과 평균 길이가 자동으로 계산돼요. 아직 싹이 나지 않은 씨앗은 비워 둬요.</div></div>`;
 };
@@ -482,7 +482,7 @@ VIEWS.journal = function () {
     <div class="row" style="margin:10px 0"><span class="muted small">${SMODE === 'one' ? esc(trayCond(trays().find(t => t.id === STRAY) || {})) : '비교할 쟁반을 위에서 눌러 켜고 끌 수 있어요.'}</span><span style="flex:1"></span>
       ${prevDay && SMODE === 'one' ? `<button class="btn sm" id="copyPrev">전날 발아 표시 가져오기</button>` : ''}</div>
     <div class="rootbar ${ROOTON ? '' : 'off'}">${ROOTON
-      ? `<b>뿌리 길이는 <input class="in" type="number" min="1" max="30" id="rootDayIn" value="${rootDayMax()}">일차까지 재요.</b> 뿌리 끝이 솜 속으로 들어가 안 보이면 <span class="nmb">못 잼</span>을 눌러요.`
+      ? `<b>뿌리 길이는 <input class="in" type="number" min="1" max="30" id="rootDayIn" value="${rootDayMax()}">일차까지 재요.</b> 뿌리 끝이 솜 속으로 들어가 잴 수 없는 씨앗은 칸을 비워 두세요. 발아했는데 비어 있으면 앱이 ‘못 잼’으로 세요.`
       : `<b>오늘은 ${dayNo(date)}일차예요. 뿌리 길이는 <input class="in" type="number" min="1" max="30" id="rootDayIn" value="${rootDayMax()}">일차까지만 재고, 지금은 줄기만 재요.</b> 뿌리가 솜에 파고들면 정확히 재기 어렵기 때문이에요.`}</div>
     <div class="${SMODE === 'one' ? 'seedgrid' : ''}" id="seedGrid">${SMODE === 'one' ? seedCells(J, STRAY) : seedCompare(J)}</div>
     <div class="tip">발아 기준: 어린뿌리가 <b>2mm 이상</b> 나온 씨앗에 ‘발아’를 표시해요. 한 번 발아한 씨앗은 다음 날에도 발아로 남아요. <b>뿌리</b>는 씨앗이 붙은 곳부터 뿌리 끝까지, <b>줄기</b>는 뿌리와 줄기가 만나는 곳부터 떡잎이 붙은 곳까지 mm로 재요. 아직 없으면 비워 둬요. 평균은 발아한 씨앗만으로 자동 계산돼요.</div>
@@ -518,7 +518,7 @@ VIEWS.journal = function () {
   // 씨앗별: 전날 발아 표시 이어받기(아직 손대지 않은 날만)
   trays().forEach(t => { const v = J.trays[t.id] ||= {}; if (!v.g) { const pv = prevDay && (DAYS[prevDay].trays || {})[t.id]; v.g = seedArr(pv?.g, seedN(t)).map(x => x ? 1 : 0); if (!pv?.g && v.germ) v.g = v.g.map((_, i) => i < v.germ ? 1 : 0); } recalcTray(v, t); });
   const paint = () => trays().forEach(t => { const v = J.trays[t.id], n = seedN(t);
-    $$(`[data-id="${t.id}"]`).forEach(el => { const k = el.dataset.sum; el.textContent = k === 'germ' ? `${v.germ}` : k === 'rate' ? fx(rateOf(v), 1) : k === 'root' ? (!ROOTON ? '측정 끝' : (v.root == null ? '–' : fx(v.root, 1)) + (v.rootNM ? ` (못 잼 ${v.rootNM})` : '')) : k === 'shoot' ? (v.shoot == null ? '–' : fx(v.shoot, 1)) : `${v.germ}/${n} · 뿌리 ${!ROOTON ? '끝' : v.root == null ? '–' : fx(v.root, 1)} · 줄기 ${v.shoot == null ? '–' : fx(v.shoot, 1)}`; }); });
+    $$(`[data-id="${t.id}"]`).forEach(el => { const k = el.dataset.sum; el.textContent = k === 'germ' ? `${v.germ}` : k === 'rate' ? fx(rateOf(v), 1) : k === 'root' ? (!ROOTON ? '측정 끝' : (v.root == null ? '–' : fx(v.root, 1)) + (v.rootNM > 0 && v.rootMN ? ` (${v.rootGN}개 중 ${v.rootMN}개 잼)` : '')) : k === 'shoot' ? (v.shoot == null ? '–' : fx(v.shoot, 1)) : `${v.germ}/${n} · 뿌리 ${!ROOTON ? '끝' : v.root == null ? '–' : fx(v.root, 1)} · 줄기 ${v.shoot == null ? '–' : fx(v.shoot, 1)}`; }); });
   paint(); warn();
   const mark = (cb, on) => { const c = cb.closest('.sd'); if (c) return c.classList.toggle('on', on); const tr = cb.closest('tr'), t = cb.dataset.tray;
     $$(`[data-tray="${t}"]`, tr).forEach(x => x.closest('td').classList.toggle('on', on)); };
@@ -565,10 +565,9 @@ let STRAY = 'A', SMODE = 'one', CMP = new Set(['A', 'B', 'C', 'D', 'E', 'F']);
 let ROOTON = true;
 const rootDayMax = () => Math.max(1, Math.min(30, +D.design.rootDay || 3));
 const isNum = x => x != null && x !== '' && isFinite(x);
-function rootIn(id, i, val, small) {
+function rootIn(id, i, val) {
   if (!ROOTON) return `<input class="in" disabled placeholder="끝" aria-label="${id}-${i + 1} 뿌리 측정 끝">`;
-  if (val === 'x') return `<button type="button" class="nmb on" data-nm data-tray="${id}" data-i="${i}" title="다시 누르면 길이를 적을 수 있어요">못 잼</button>`;
-  return `<span class="rin"><input class="in" type="number" inputmode="decimal" step="0.1" min="0" data-tray="${id}" data-sl="roots" data-i="${i}" value="${isNum(val) ? val : ''}"><button type="button" class="nmb" data-nm data-tray="${id}" data-i="${i}" aria-label="${id}-${i + 1} 뿌리 못 잼" title="뿌리 끝이 안 보이면 눌러요">${small ? '×' : '못 잼'}</button></span>`;
+  return `<input class="in" type="number" inputmode="decimal" step="0.1" min="0" data-tray="${id}" data-sl="roots" data-i="${i}" value="${isNum(val) ? val : ''}" placeholder="${ROOTON ? '' : '끝'}">`;
 }
 const seedN = t => Math.max(1, Math.min(40, +(t && t.seeds) || 20));
 const seedArr = (a, n) => Array.from({ length: n }, (_, i) => (a || [])[i] ?? null);
@@ -576,7 +575,7 @@ function recalcTray(v, t) {
   const n = seedN(t); v.g = seedArr(v.g, n).map(x => x ? 1 : 0); v.seeds = n; v.germ = v.g.reduce((a, b) => a + b, 0);
   ['roots', 'shoots'].forEach(k => { if (v[k]) v[k] = seedArr(v[k], n); });
   const avg = k => { const a = (v[k] || []).filter((x, i) => x != null && x !== '' && isFinite(x) && v.g[i]).map(Number); return a.length ? Math.round(ST.mean(a) * 10) / 10 : null; };
-  v.root = avg('roots'); v.shoot = avg('shoots'); v.rootNM = (v.roots || []).filter(x => x === 'x').length;
+  v.root = avg('roots'); v.shoot = avg('shoots'); v.rootGN = (v.g || []).filter(Boolean).length; v.rootMN = (v.roots || []).filter((x, i) => (v.g || [])[i] && isNum(x)).length; v.rootNM = v.rootGN - v.rootMN;
 }
 function seedCells(J, id) {
   const t = trays().find(x => x.id === id); if (!t) return '';
@@ -590,7 +589,7 @@ function seedCompare(J) {
   const n = Math.max(...T.map(seedN)), V2 = id => J.trays[id] || {};
   const cell = (t, i) => { const v = V2(t.id); if (i >= seedN(t)) return `<td colspan="3" class="muted">–</td>`; const g = (v.g || [])[i], r = (v.roots || [])[i], sh = (v.shoots || [])[i];
     return `<td class="cg ${g ? 'on' : ''}"><input type="checkbox" data-tray="${t.id}" data-sg="${i}" ${g ? 'checked' : ''} aria-label="${t.id}-${i + 1} 발아"></td>
-      <td class="${g ? 'on' : ''}">${rootIn(t.id, i, r, true)}</td>
+      <td class="${g ? 'on' : ''}">${rootIn(t.id, i, r)}</td>
       <td class="${g ? 'on' : ''} sep"><input class="in" type="number" inputmode="decimal" step="0.1" min="0" data-tray="${t.id}" data-sl="shoots" data-i="${i}" value="${sh ?? ''}"></td>`; };
   return `<div class="tbl-wrap"><table class="tbl cmpt"><tr><th rowspan="2">번호</th>${T.map(t => `<th colspan="3" class="sep"><i class="dot" style="background:${tcol(trays().indexOf(t))}"></i>쟁반${t.id} <small class="muted">${esc(t.cond || '')}</small></th>`).join('')}</tr>
     <tr>${T.map(() => '<th>발아</th><th>뿌리</th><th class="sep">줄기</th>').join('')}</tr>
@@ -660,7 +659,7 @@ VIEWS.analysis = function () {
       <td><b>${s.rate == null ? '–' : fx(s.rate, 1) + '%'}</b><div class="muted small">${s.germ ?? '–'}/${s.seeds ?? '–'}개${s.last ? ` · ${s.last.n}일차` : ''}</div></td>
       <td><b>${s.root == null ? '–' : fx(s.root, 1) + ' mm'}</b>${s.r1 ? `<div class="muted small">${s.r1.n}일차</div>` : ''}</td>
       <td><b>${s.shoot == null ? '–' : fx(s.shoot, 1) + ' mm'}</b>${s.s1 ? `<div class="muted small">${s.s1.n}일차</div>` : ''}</td></tr>`).join('')}
-  </table></div><div class="formulas small"><div>발아율 = 발아한 씨앗 수 ÷ 전체 씨앗 수 × 100</div><div>평균 길이 = 길이의 합 ÷ 측정한 개체 수 <span class="muted">(발아한 씨앗만, ‘못 잼’은 빼요)</span></div><div>초기 평균 뿌리 길이는 ${rootDayMax()}일차까지 잰 마지막 값이에요.</div></div></div>
+  </table></div><div class="formulas small"><div>발아율 = 발아한 씨앗 수 ÷ 전체 씨앗 수 × 100</div><div>평균 길이 = 길이의 합 ÷ 측정한 개체 수 <span class="muted">(발아한 씨앗 중 잰 씨앗만)</span></div><div>초기 평균 뿌리 길이는 ${rootDayMax()}일차까지 잰 마지막 값이에요.</div></div></div>
   <div class="sec"><div class="row"><h3 style="margin:0">그래프</h3><span style="flex:1"></span><div class="ctog" id="akind"><button data-k="line" class="${AKIND === 'line' ? 'on' : ''}">꺾은선</button><button data-k="bar" class="${AKIND === 'bar' ? 'on' : ''}">막대</button></div></div></div>
   <div class="sec"><h3>발아율(%)</h3>${ach('rate', '%', 0)}</div><div class="sec"><h3>초기 평균 뿌리 길이(cm) <small class="muted">가는 눈금 0.1cm</small></h3>${ach('root', 'cm', 0.1)}</div><div class="sec"><h3>평균 줄기 길이(cm) <small class="muted">가는 눈금 0.1cm</small></h3>${ach('shoot', 'cm', 0.1)}</div>
   <div class="sec"><h3>분석 쓰기</h3>

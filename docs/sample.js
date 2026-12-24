@@ -53,7 +53,7 @@ function buildSample() {
     an: JSON.stringify({
       submitted: '2026-12-12T10:20',
       rate: '마지막 날 발아율은 쟁반B(물 15mL)가 95%로 가장 높았고, 쟁반A(5mL) 75%, 쟁반C(40mL) 60% 순이었다. 쟁반B는 2일차부터 다른 쟁반보다 빨리 늘었다.',
-      root: '뿌리가 솜에 파고들기 전인 4일차에 초기 평균 뿌리 길이를 비교했더니 쟁반B가 가장 길었고 쟁반A, 쟁반C 순이었다. 쟁반C는 물에 잠겨 뿌리가 짧고 굵었다. 쟁반B는 뿌리 끝이 솜 속으로 들어간 씨앗 2개를 ‘못 잼’으로 빼고 계산했다.',
+      root: '뿌리가 솜에 파고들기 전인 4일차에 초기 평균 뿌리 길이를 비교했더니 쟁반B가 가장 길었고 쟁반A, 쟁반C 순이었다. 쟁반C는 물에 잠겨 뿌리가 짧고 굵었다. 쟁반B는 뿌리 끝이 솜 속으로 들어가 잴 수 없었던 씨앗 2개를 빼고 계산했다.',
       shoot: '마지막 날 평균 줄기 길이는 쟁반B 18.0mm, 쟁반A 10.6mm, 쟁반C 4.7mm로 쟁반B가 가장 길었다. 쟁반C는 떡잎이 작고 노르스름했고 줄기도 가늘었다.',
       concl: '가설대로 물이 너무 적거나 너무 많을 때 발아율이 낮았다. 물이 적으면 씨앗이 물을 충분히 흡수하지 못하고, 물에 잠기면 산소가 부족해 호흡을 못 하기 때문이라고 생각한다. 무씨가 잘 발아되려면 탈지면이 촉촉하되 씨앗이 잠기지 않을 만큼의 물이 필요하다.',
       aiUse: '로그순위 검정은 씨앗 하나하나가 싹 튼 날을 모아서 비교하는 방법이라는 설명이 도움이 됐다. 쟁반이 조건마다 하나씩이라 다른 모둠의 같은 실험과 비교해 봐야 한다는 점도 결론의 한계에 넣었다.',
@@ -71,7 +71,7 @@ function buildSample() {
     const date = add(n - 1), trays = {};
     Object.entries(T).forEach(([id, t]) => {
       const sd = (t._sd ||= seedDays(t.germ, t.root, t.shoot, 20, id.charCodeAt(0)))[k];
-      const rts = n > 4 ? sd.roots.map(() => null) : (n === 4 && id === 'B' ? sd.roots.map((x, i) => x != null && (i === 2 || i === 9) ? 'x' : x) : sd.roots);
+      const rts = n > 4 ? sd.roots.map(() => null) : (n === 4 && id === 'B' ? sd.roots.map((x, i) => x != null && (i === 2 || i === 9) ? null : x) : sd.roots);
       const rav = (a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length * 10) / 10 : null)(rts.filter(x => typeof x === 'number'));
       trays[id] = { g: sd.g, roots: rts, rootNM: rts.filter(x => x === 'x').length, shoots: sd.shoots, shoot: sd.shoot, temp: temps[k], water: k === 3 && id !== 'C' ? t.water + 2 : (k === 0 ? t.water : (id === 'C' ? 10 : Math.round(t.water / 2))), seeds: 20, germ: sd.germ, root: n > 4 ? null : rav,
         seed: obs[id][k], stem: k >= 3 ? (id === 'C' ? '떡잎이 작고 연함' : '떡잎이 벌어짐') : '미발생', etc: id === 'C' && k >= 4 ? '흰 곰팡이 조금' : (k >= 4 ? '떡잎 초록색' : '특이 사항 없음') };
