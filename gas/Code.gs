@@ -10,7 +10,7 @@
 
 var TABLES = {
   classes:  ['id', 'code', 'name', 'created_at'],
-  groups:   ['id', 'class_id', 'nickname', 'pin_hash', 'sort'],
+  groups:   ['id', 'class_id', 'nickname', 'pin_hash', 'sort', 'pin'],
   plans:    ['group_id', 'data', 'locked_at', 'updated_at'],
   records:  ['id', 'group_id', 'date', 'cond_id', 'cond_name', 'is_base', 'water_ml', 'seeds', 'germinated', 'lengths', 'memo', 'excluded', 'updated_at', 'stems', 'extra'],
   photos:   ['id', 'group_id', 'date', 'cond_id', 'cond_name', 'file_id', 'url', 'caption', 'created_at'],
@@ -462,8 +462,10 @@ function groupsWithClass_() {
   }).sort(function (a, b) { return a.class_id - b.class_id || a.sort - b.sort || a.id - b.id; });
 }
 function overview_() {
-  var recs = rows_('records'), phs = rows_('photos'), reps = rows_('reports');
+  var recs = rows_('records'), phs = rows_('photos'), reps = rows_('reports'), pins = {};
+  rows_('groups').forEach(function (r) { pins[r.id] = r.pin || null; }); // 교사 화면 전용: 쪽지 다시 인쇄용
   var groups = groupsWithClass_().map(function (g) {
+    g.pin = pins[g.id] || null;
     var mine = recs.filter(function (r) { return Number(r.group_id) === g.id; });
     var last = mine.reduce(function (m, r) { return !m || r.date > m ? r.date : m; }, null);
     var rep = reps.filter(function (r) { return Number(r.group_id) === g.id; })[0];
@@ -516,7 +518,7 @@ function createGroups_(classId, b) {
     names.forEach(function (n) {
       if (rows_('groups').some(function (g) { return Number(g.class_id) === classId && g.nickname === n; })) { made.push({ nickname: n, error: '같은 별명이 있어요' }); return; }
       var id = nextId_('groups'), pin = pin_();
-      insert_('groups', { id: id, class_id: classId, nickname: n, pin_hash: hash_(id + ':' + pin), sort: ++sort });
+      insert_('groups', { id: id, class_id: classId, nickname: n, pin_hash: hash_(id + ':' + pin), sort: ++sort, pin: pin });
       made.push({ nickname: n, pin: pin });
     });
     return { code: cls.code, made: made };
@@ -527,7 +529,7 @@ function resetPin_(gid) {
     var g = rows_('groups').filter(function (x) { return Number(x.id) === gid; })[0];
     if (!g) fail_(404, '모둠이 없어요.');
     var cls = rows_('classes').filter(function (c) { return c.id === g.class_id; })[0] || {};
-    var pin = pin_(); g.pin_hash = hash_(g.id + ':' + pin); update_('groups', g._row, g);
+    var pin = pin_(); g.pin_hash = hash_(g.id + ':' + pin); g.pin = pin; update_('groups', g._row, g);
     var cache = CacheService.getScriptCache();
     removeWhere_('sessions', function (s) { return s.role === 'student' && Number(s.group_id) === gid; }).forEach(function (s) { cache.remove('s:' + s.token); });
     return { code: cls.code, nickname: g.nickname, pin: pin };
