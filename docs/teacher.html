@@ -372,14 +372,14 @@ function manageView() {
   ${OV.classes.map(c => { const gs = OV.groups.filter(g => g.class_id === c.id); return `
   <div class="card"><div class="row"><h2 style="flex:1">${esc(c.name)} <span class="tag">${esc(c.code)}</span></h2>${gs.length ? `<button class="btn sm pri" data-slips="${c.id}">🖨 로그인 쪽지 인쇄</button> ` : ''}<button class="btn sm danger" data-delc="${c.id}">학급 삭제</button></div>
     <div class="sub">모둠 ${gs.length}개 · 모둠 하나가 로그인 하나예요(별명 = 모둠 이름).</div>
-    ${gs.length ? `<div class="tbl-wrap"><table class="tbl"><tr><th>별명</th><th>활동지</th><th>사진</th><th></th></tr>
-      ${gs.map(g => `<tr><td><b>${esc(g.nickname)}</b></td><td><a href="#sheet?g=${g.id}">열기</a></td><td>${g.photos}</td>
+    ${gs.length ? `<div class="tbl-wrap"><table class="tbl"><tr><th>별명</th><th>PIN</th><th>활동지</th><th>사진</th><th></th></tr>
+      ${gs.map(g => `<tr><td><b>${esc(g.nickname)}</b></td><td>${g.pin ? `<span style="font-family:ui-monospace,monospace;letter-spacing:2px">${esc(g.pin)}</span>` : '<span class="small" style="color:#98a2b3">저장 안 됨</span>'}</td><td><a href="#sheet?g=${g.id}">열기</a></td><td>${g.photos}</td>
         <td><button class="btn sm" data-pin="${g.id}">PIN 새로 만들기</button> <button class="btn sm danger" data-delg="${g.id}">삭제</button></td></tr>`).join('')}</table></div>` : ''}
     <label class="f">모둠 추가 <span class="hint">한 줄에 하나씩</span></label>
     <textarea class="in" data-gn="${c.id}" style="min-height:80px">${gs.length ? '' : Array.from({ length: 10 }, (_, i) => (i + 1) + '조').join('\n')}</textarea>
     <button class="btn pri" data-mkg="${c.id}" style="margin-top:10px">모둠 만들고 PIN 받기</button></div>`; }).join('')}
   ${lastPins ? `<div class="card slip-card"><div class="row noprint"><h2 style="flex:1">로그인 쪽지</h2><button class="btn pri sm" id="printSlips">쪽지 인쇄</button></div>
-    <div class="warn noprint" style="margin:10px 0">오른쪽 위 「쪽지 인쇄」를 누르면 A4 한 장에 10장씩 나와요. PIN은 지금 한 번만 보여요. 인쇄하거나 적어 두세요. 잊어버리면 「PIN 새로 만들기」로 다시 만들 수 있어요.</div>
+    <div class="warn noprint" style="margin:10px 0">오른쪽 위 「쪽지 인쇄」를 누르면 A4 한 장에 10장씩 나와요. PIN은 저장돼 있어서 언제든 같은 PIN으로 다시 인쇄할 수 있어요. 학생이 PIN을 잃어버렸을 때만 「PIN 새로 만들기」를 쓰세요.</div>
     <div class="slips">${lastPins.made.filter(m => m.pin).map((m, i) => `<div class="slip"><div class="slip-l"><div class="slip-h">싹·틔·움 로그인 쪽지</div>
       <table class="slip-t"><tr><th>학급 코드</th><td>${esc(lastPins.code)}</td></tr><tr><th>별명</th><td>${esc(m.nickname)}</td></tr><tr><th>PIN</th><td class="pin">${m.pin}</td></tr></table>
       <div class="pv">개인정보(실명, 전화번호 등)를 입력하지 마세요.</div></div><div class="slip-r"><div class="qrb" id="q${i}"></div><div class="pv">QR로 열면 학급 코드와 별명이 채워져요.<br>PIN은 직접 입력!</div></div></div>`).join('')}</div>
@@ -403,17 +403,20 @@ function manageView() {
     if (!names.length) return toast('모둠 이름을 적어 주세요.');
     try { lastPins = await api(`/api/t/classes/${b.dataset.mkg}/groups`, { method: 'POST', body: { nicknames: names } }); await reload(); manageView(); } catch (e) { toast(e.message); } });
   $$('[data-pin]').forEach(b => b.onclick = async () => { if (!confirm('PIN을 새로 만들까요? 이전 PIN으로는 더 이상 들어올 수 없어요.')) return;
-    const r = await api(`/api/t/groups/${b.dataset.pin}/pin`, { method: 'POST' }); lastPins = { code: r.code, made: [{ nickname: r.nickname, pin: r.pin }] }; manageView(); });
+    const r = await api(`/api/t/groups/${b.dataset.pin}/pin`, { method: 'POST' }); lastPins = { code: r.code, made: [{ nickname: r.nickname, pin: r.pin }] }; await reload(); manageView(); });
   $$('[data-slips]').forEach(b => b.onclick = async () => {
-    const gs = OV.groups.filter(g => g.class_id === Number(b.dataset.slips));
-    if (!confirm(`PIN은 보안상 저장해 두지 않아서, 쪽지를 뽑으려면 모둠 ${gs.length}개의 PIN을 모두 새로 만들어야 해요.\n이미 쓰던 PIN으로는 더 이상 들어올 수 없어요. 새로 만들까요?`)) return;
-    b.disabled = true; b.textContent = 'PIN 만드는 중…';
-    const made = new Array(gs.length); let code = '', done = 0, next = 0;
-    const work = async () => { while (next < gs.length) { const k = next++, g = gs[k];
-      try { const r = await api(`/api/t/groups/${g.id}/pin`, { method: 'POST' }); code = r.code; made[k] = { nickname: r.nickname, pin: r.pin }; } catch (e) { made[k] = { nickname: g.nickname, error: e.message }; }
-      b.textContent = `PIN 만드는 중… ${++done}/${gs.length}`; } };
-    await Promise.all([work(), work(), work(), work()]);
-    lastPins = { code, made }; manageView();
+    const cls = OV.classes.find(c => c.id === Number(b.dataset.slips)), gs = OV.groups.filter(g => g.class_id === cls.id);
+    const need = gs.filter(g => !g.pin), made = gs.map(g => g.pin ? { nickname: g.nickname, pin: g.pin } : null);
+    if (need.length) {
+      if (!confirm(`예전에 만든 모둠 ${need.length}개(${need.slice(0, 5).map(g => g.nickname).join(', ')}${need.length > 5 ? ' …' : ''})는 PIN이 저장돼 있지 않아서, 이번 한 번만 새 PIN을 만들어요.\n다음부터는 다시 인쇄해도 PIN이 바뀌지 않아요. 진행할까요?`)) return;
+      b.disabled = true; let done = 0, next = 0; b.textContent = `PIN 만드는 중… 0/${need.length}`;
+      const work = async () => { while (next < need.length) { const g = need[next++], k = gs.indexOf(g);
+        try { const r = await api(`/api/t/groups/${g.id}/pin`, { method: 'POST' }); made[k] = { nickname: r.nickname, pin: r.pin }; } catch (e) { made[k] = { nickname: g.nickname, error: e.message }; }
+        b.textContent = `PIN 만드는 중… ${++done}/${need.length}`; } };
+      await Promise.all([work(), work(), work(), work()]);
+      await reload();
+    }
+    lastPins = { code: cls.code, made }; manageView();
   });
   $$('[data-delg]').forEach(b => b.onclick = async () => { if (!confirm('이 모둠과 기록·사진·보고서를 모두 지울까요? 되돌릴 수 없어요.')) return; await api('/api/t/groups/' + b.dataset.delg, { method: 'DELETE' }); await reload(); manageView(); });
   $$('[data-delc]').forEach(b => b.onclick = async () => { if (!confirm('학급과 그 안의 모든 모둠·기록·사진·보고서를 지울까요? 되돌릴 수 없어요.')) return; await api('/api/t/classes/' + b.dataset.delc, { method: 'DELETE' }); await reload(); manageView(); });
