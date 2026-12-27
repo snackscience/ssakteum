@@ -328,7 +328,7 @@ VIEWS.home = function () {
   const ex = EXPS.find(e => e[0] === G.exp);
   V().innerHTML = `
   <section class="hero2">
-    <div class="eyebrow">SEED to SMART Project · 2026학년도 2학기 싹틔움 프로젝트</div>
+    <div class="eyebrow">SEED to SMART Project · 싹틔움 프로젝트</div>
     <h1>${esc(ME.group.nickname)}, 무씨가 <b>잘 발아되려면</b><br>어떤 환경이 필요할까요?</h1>
     <div class="meta">${esc(ME.group.className)}${D.team.no ? ` · ${esc(D.team.no)}모둠` : ''}${ex ? ` · 실험${ex[0]} ${esc(ex[1])}` : ''} · 쟁반 ${trays().length}개 · 관찰 ${ds.length}일 · 사진 ${PHOTOS.length}장</div>
     <a class="now-card" href="#${nx}"><span class="lb">지금 할 차례</span><span><b>${esc(TITLE[nx])}</b><div class="muted small">${esc(STEPS[(PAGES.find(p => p[0] === nx) || [, , 1])[2] - 1][1])}</div></span><span class="go">→</span></a>
