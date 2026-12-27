@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>교사 · 싹틔움 무씨 발아 관찰하기</title>
-<link rel="stylesheet" href="app.css?v=35">
+<link rel="stylesheet" href="app.css?v=36">
 <style>
   .slips{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
   .slip{border:1.5px dashed #a3abc0;border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:1fr 118px;gap:12px;align-items:center;background:#fff;break-inside:avoid;page-break-inside:avoid}
@@ -53,10 +53,10 @@
   <div id="view"></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-<script src="config.js?v=35"></script>
-<script src="common.js?v=35"></script>
-<script src="sample.js?v=35"></script>
-<script src="research.js?v=35"></script>
+<script src="config.js?v=36"></script>
+<script src="common.js?v=36"></script>
+<script src="sample.js?v=36"></script>
+<script src="research.js?v=36"></script>
 <script>
 const BASE = location.origin + location.pathname.replace(/[^/]*$/, '');
 let OV, REPS = null;
@@ -78,7 +78,7 @@ api = async function (path, opt = {}) {
 async function boot() {
   const tg = $('#tSample'); tg.checked = TSAMPLE;
   tg.onchange = () => { const u = new URL(location.href); if (tg.checked) u.searchParams.set('sample', '1'); else u.searchParams.delete('sample'); location.href = u.toString(); };
-  if (TSAMPLE) { $('main.wrap').insertAdjacentHTML('afterbegin', '<div class="tsample noprint"><b>교사 화면 샘플</b> · 예시 모둠 7개(물의 양 2모둠, 빛의 유무 2모둠, pH, 염분, 온도)의 데이터예요. 실제 학급 데이터가 아니고, 바꾼 내용은 저장되지 않아요. 위쪽 ‘교사 화면 샘플’ 체크를 풀면 실제 화면으로 돌아가요.</div>'); }
+  if (TSAMPLE) { $('main.wrap').insertAdjacentHTML('afterbegin', '<div class="tsample noprint"><b>교사 화면 샘플</b> · 예시 모둠 7개(물의 양 2모둠, 빛의 유무 2모둠, pH(산성), 염분, 온도)의 데이터예요. 실제 학급 데이터가 아니고, 바꾼 내용은 저장되지 않아요. 위쪽 ‘교사 화면 샘플’ 체크를 풀면 실제 화면으로 돌아가요.</div>'); }
   let me = null; if (localStorage.getItem('ssak_token')) { try { me = await realApi('/api/me'); } catch (e) {} }
   if (!me || me.role !== 'teacher') return location.href = './';
   await reload(); window.onhashchange = route; route();
@@ -98,7 +98,7 @@ const empty = msg => `<div class="card"><p class="muted">${msg}</p></div>`;
 /* ---------- 활동지 데이터 읽기 ---------- */
 const PNAME = { mean: 'p값이 무슨 뜻일까?', compare: '세 결과가 왜 다를까?', why: '과학적 까닭 찾기', check: '우리 결론 점검하기', next: '한계와 다음 실험' };
 const RNAME = { guide: '활동 안내', team: '팀 구성 및 역할', theory: '이론적 배경', design: '탐구 설계', journal: '관찰 일지', table: '누적 관찰 기록표', analysis: '탐구 데이터 분석', stats: '통계 분석', grow: '화분 옮기기·성장 기록' };
-const EXPN = { 1: '물의 양', 2: '빛의 유무', 3: '온도', 4: '빛의 색(백색)', 5: '빛의 색(녹색)', 6: 'pH', 7: '염분' };
+const EXPN = { 1: '물의 양', 2: '빛의 유무', 3: '온도', 4: '빛의 색', 5: 'pH(산성)', 6: 'pH(염기성)', 7: '염분' };
 const TCOL = ['#2563eb', '#0ea5e9', '#1e3a8a', '#60a5fa', '#6366f1', '#0891b2'];
 const pj = (s, d) => { try { const v = JSON.parse(s); return v ?? d; } catch (e) { return d; } };
 const filled = v => v != null && String(v).trim() !== '';

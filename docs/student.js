@@ -7,13 +7,13 @@
 
 /* ---------------- 활동지 내용 ---------------- */
 const EXPS = [
-  [1, '물의 양', '예: 쟁반A 물 10mL / 쟁반B 물 30mL'],
-  [2, '빛의 유무', '예: 쟁반A 빛 있음 / 쟁반B 상자로 가림'],
-  [3, '온도', '예: 쟁반A 교실(약 20℃) / 쟁반B 서늘한 곳(약 10℃)'],
-  [4, '빛의 색(백색)', '예: 쟁반A 백색 LED / 쟁반B 빛 없음'],
-  [5, '빛의 색(녹색)', '예: 쟁반A 녹색 셀로판 / 쟁반B 백색'],
-  [6, 'pH', '예: 쟁반A 증류수(pH 7) / 쟁반B 묽은 식초(pH 4)'],
-  [7, '염분', '예: 쟁반A 증류수 / 쟁반B 소금물 0.5%'],
+  [1, '물의 양', '보통(100mL) / 많은 양'],
+  [2, '빛의 유무', '약한 빛 / 기본 빛 / 강한 빛'],
+  [3, '온도', '낮은 온도 / 기본 온도 / 높은 온도'],
+  [4, '빛의 색', '백색광 / 녹색광'],
+  [5, 'pH(산성)', '기본 pH / 산성 pH'],
+  [6, 'pH(염기성)', '기본 pH / 염기성 pH'],
+  [7, '염분', '수돗물 / 염분이 높은 경우'],
 ];
 const ROLES = ['무씨 환경 관리(물주기, 실험 환경 관리)', '노트북 기록', '워크북 기록'];
 const MATERIALS = ['쟁반', '무씨 40개(각 쟁반 20개씩)', '자', '핀셋', '비커', '루페', '워크북', '노트북, 스마트폰'];
@@ -413,9 +413,9 @@ VIEWS.design = function () {
   <div class="sec"><table class="kvt"><tr><th>탐구 질문</th><td><b>환경 조건에 따라 무씨의 발아와 생장은 어떻게 달라질까?</b></td></tr></table></div>
 
   <div class="sec"><h3>실험 선택</h3><div class="muted small">우리 모둠이 바꿀 조건(조작 변인)을 하나 골라요.</div>
-    <div class="exps">${EXPS.map(([n, t, h]) => `<label class="exp ${G.exp === n ? 'on' : ''}"><input type="radio" name="exp" value="${n}" data-k="design.exp" data-num ${G.exp === n ? 'checked' : ''}><span class="en">실험${n}</span><b>${esc(t)}</b></label>`).join('')}</div></div>
+    <div class="exps">${EXPS.map(([n, t, h]) => `<label class="exp ${G.exp === n ? 'on' : ''}"><input type="radio" name="exp" value="${n}" data-k="design.exp" data-num ${G.exp === n ? 'checked' : ''}><span class="en">실험${n}</span><b>${esc(t)}</b><small class="exh">${esc(h)}</small></label>`).join('')}</div></div>
 
-  <div class="sec"><h3>쟁반 설정</h3><div class="muted small">쟁반마다 실험 조건과 씨앗 수를 정해요. ${ex ? esc(ex[2]) : ''}</div>
+  <div class="sec"><h3>쟁반 설정</h3><div class="muted small">쟁반마다 실험 조건과 씨앗 수를 정해요. ${ex ? '실험 조건 예시: ' + esc(ex[2]) + ' — 구체적인 값(양, 온도, pH 등)은 모둠이 정해 쟁반 조건에 적어요.' : ''}</div>
     <div class="trays">${trays().map((t, i) => `<div class="tray"><div class="tray-h"><i style="background:${tcol(i)}"></i><b>쟁반${t.id}</b></div>
       <label class="f">실험 조건</label>${ip(`design.trays.${i}.cond`, i === 0 ? '예: 물 10mL' : '예: 물 30mL')}
       <label class="f">씨앗 수(개)</label>${ip(`design.trays.${i}.seeds`, '20', 'number', 'min="1" max="200"')}</div>`).join('')}
