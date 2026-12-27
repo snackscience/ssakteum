@@ -184,6 +184,8 @@ function route_(method, path, q, b, token) {
   if (path === '/api/t/ai' && method === 'GET') return tAi_();
   if (path === '/api/t/ai' && method === 'POST') return tAiSet_(b);
   if (path === '/api/t/ai/sign') return tAiSign_(b);
+  if (path === '/api/t/roster' && method === 'GET') return tRoster_();
+  if (path === '/api/t/roster' && method === 'POST') return tRosterSet_(b);
   if (path === '/api/t/account' && method === 'GET') return { id: prop_('TEACHER_ID') || 'teacher' };
   if (path === '/api/t/account' && method === 'POST') return tAccount_(b);
   if ((m = path.match(/^\/api\/t\/reports\/(\d+)\/reopen$/))) return withLock_(function () {
@@ -687,4 +689,24 @@ function setup() {
   Object.keys(TABLES).forEach(sheet_);
   folder_();
   Logger.log('준비 완료! 이제 배포 → 새 배포 → 웹 앱 으로 배포하세요.');
+}
+
+/* ================= 참가 학생 명단 (교사 전용) ================= */
+// 명단은 공개 저장소(GitHub)에 두지 않고 이 스크립트 속성에만 저장해요. 교사 로그인으로만 읽고 쓸 수 있어요.
+function tRoster_() {
+  var raw = prop_('ROSTER');
+  try { return { rows: raw ? JSON.parse(raw) : [], updated_at: prop_('ROSTER_AT') || null }; } catch (e) { return { rows: [], updated_at: null }; }
+}
+function tRosterSet_(b) {
+  var rows = (b && b.rows) || [];
+  if (!Array.isArray(rows) || rows.length > 200) fail_(400, '명단 형식이 맞지 않아요.');
+  var clean = rows.map(function (r) {
+    var t = function (v, n) { return String(v == null ? '' : v).trim().slice(0, n); };
+    return { grade: t(r.grade, 2), cls: t(r.cls, 3), num: t(r.num, 3), name: t(r.name, 20), stages: t(r.stages, 10), group: t(r.group, 30), memo: t(r.memo, 300) };
+  }).filter(function (r) { return r.name; });
+  var json = JSON.stringify(clean);
+  if (json.length > 8500) fail_(413, '명단이 너무 길어요. 메모를 줄여 주세요.');
+  var P = PropertiesService.getScriptProperties(), at = new Date().toISOString();
+  P.setProperty('ROSTER', json); P.setProperty('ROSTER_AT', at);
+  return { rows: clean, updated_at: at };
 }
