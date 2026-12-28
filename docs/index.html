@@ -52,6 +52,7 @@
     .side h1{font-size:30px}.eyebrow{margin-top:22px}
     .side-cards{grid-template-columns:1fr}.qr{display:none}
   }
+.already{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#eef4ff;border:1px solid #c7d7fe;border-radius:12px;padding:10px 12px;margin:0 0 14px;font-size:14px}.already span{flex:1 1 200px}
 </style>
 </head>
 <body>
@@ -88,6 +89,7 @@
     <div class="box">
       <h2>로그인</h2>
       <div class="sub">학생은 선생님께 받은 학급 코드와 별명, PIN으로 들어옵니다.</div>
+      <div id="already"></div>
       <div class="tabs" style="margin-bottom:0">
         <button class="tab on" data-t="s">학생</button>
         <button class="tab" data-t="t">교사</button>
@@ -133,7 +135,14 @@
     $$('.tab').forEach(x => x.classList.toggle('on', x === b));
     $('#fs').classList.toggle('hidden', b.dataset.t !== 's'); $('#ft').classList.toggle('hidden', b.dataset.t !== 't');
   });
-  api('/api/me').then(m => { if (m.role === 'student') location.href = 'student.html'; if (m.role === 'teacher') location.href = 'teacher.html'; }).catch(() => {});
+  // 이미 로그인돼 있어도 자동으로 넘어가지 않고, 이어서 들어갈지 다른 계정으로 로그인할지 고르게 해요.
+  if (localStorage.getItem(TOKEN_KEY)) api('/api/me').then(m => {
+    if (!m || !m.role) return;
+    const who = m.role === 'teacher' ? '교사' : `학생 · ${esc((m.group && m.group.nickname) || '모둠')}`;
+    const go = m.role === 'teacher' ? 'teacher.html' : 'student.html';
+    $('#already').innerHTML = `<div class="already"><span>이 기기는 <b>${who}</b>(으)로 로그인돼 있어요.</span><a class="btn sm pri" href="${go}">이어서 들어가기</a><button class="btn sm" id="alOut" type="button">로그아웃하고 다른 계정으로</button></div>`;
+    $('#alOut').onclick = async () => { try { await api('/api/logout', { method: 'POST' }); } catch (e) {} localStorage.removeItem(TOKEN_KEY); $('#already').innerHTML = ''; };
+  }).catch(() => {});
   $('#fs').onsubmit = async e => { e.preventDefault(); $('#es').textContent = '';
     try { await api('/api/login/student', { method: 'POST', body: { code: $('#code').value, nickname: $('#nick').value, pin: $('#pin').value } });       try { if ($('#remS').checked) localStorage.setItem(REM, JSON.stringify({ code: $('#code').value.trim(), nick: $('#nick').value.trim() })); else localStorage.removeItem(REM); } catch (er) {}
       location.href = 'student.html'; }
