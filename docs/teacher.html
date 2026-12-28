@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>교사 · 싹틔움 무씨 발아 관찰하기</title>
-<link rel="stylesheet" href="app.css?v=38">
+<link rel="stylesheet" href="app.css?v=39">
 <style>
   .slips{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
   .slip{border:1.5px dashed #a3abc0;border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:1fr 118px;gap:12px;align-items:center;background:#fff;break-inside:avoid;page-break-inside:avoid}
@@ -30,6 +30,24 @@
     .slip-h{font-size:10.5pt;white-space:nowrap}.slip-t th{font-size:8.5pt}.slip-t td{font-size:11pt}.slip-t td.pin{font-size:14pt;letter-spacing:2.5px}
     .slip .pv{font-size:7.5pt}
   }
+
+.rs-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px}
+.rs-chips .chip{background:#eef4ff;color:#1e3a8a;border-radius:999px;padding:4px 10px;font-size:12.5px}
+.rs-chips .chip b{font-weight:800}
+.rs-paste{background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;padding:10px;margin-bottom:12px}
+.rs-tbl td{padding:4px 5px;vertical-align:middle}
+.rs-tbl .in{padding:6px 8px;font-size:14px;min-width:0;width:100%}
+.rs-tbl .in.n{width:52px;text-align:center}
+.rs-tbl .in.nm{min-width:84px;font-weight:700}
+.rs-tbl select.in{min-width:84px}
+.rs-stg{white-space:nowrap}
+.rs-stg label{display:inline-flex;align-items:center;gap:2px;font-size:12.5px;border:1px solid #d0d7e2;border-radius:999px;padding:3px 8px;margin:1px;cursor:pointer;color:#64748b;user-select:none}
+.rs-stg label input{display:none}
+.rs-stg label.on{background:#2563eb;border-color:#2563eb;color:#fff;font-weight:700}
+.rs-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.rs-g{border:1px solid #e2e8f0;border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;font-size:13.5px}
+.rs-g b{color:#1e3a8a}
+@media print{body:has(.rs-tbl) .tabs,body:has(.rs-tbl) header,body:has(.rs-tbl) .rs-paste,body:has(.rs-tbl) .row .btn{display:none!important}.rs-tbl .in{border:0!important;background:none!important;padding:0!important}.rs-stg label:not(.on){display:none}}
 </style>
 </head>
 <body>
@@ -48,15 +66,16 @@
     <button class="tab" data-v="research">연구대회 분석</button>
     <button class="tab" data-v="sheet">모둠별 활동지</button>
     <button class="tab" data-v="photos">사진</button>
+    <button class="tab" data-v="roster">참가 학생</button>
     <button class="tab" data-v="manage">학급·모둠 관리</button>
   </div>
   <div id="view"></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-<script src="config.js?v=38"></script>
-<script src="common.js?v=38"></script>
-<script src="sample.js?v=38"></script>
-<script src="research.js?v=38"></script>
+<script src="config.js?v=39"></script>
+<script src="common.js?v=39"></script>
+<script src="sample.js?v=39"></script>
+<script src="research.js?v=39"></script>
 <script>
 const BASE = location.origin + location.pathname.replace(/[^/]*$/, '');
 let OV, REPS = null;
@@ -73,6 +92,7 @@ api = async function (path, opt = {}) {
   if (path.startsWith('/api/t/reports')) return TS.reports;
   if (path.startsWith('/api/t/photos')) { const g = q.get('groups'); return TS.photos.filter(p => !g || String(p.group_id) === g); }
   if (path.startsWith('/api/t/account')) return { id: 'sample' };
+  if (path.startsWith('/api/t/roster')) return { rows: [['1','2','3','예시학생가','1,2'],['1','3','7','예시학생나','2,3'],['2','1','5','예시학생다','1,2,3'],['2','4','12','예시학생라','3']].map(([grade, cls, num, name, stages], i) => ({ grade, cls, num, name, stages, group: (TS.overview.groups[i] || {}).nickname || '', memo: '' })), updated_at: null };
   return {};
 };
 async function boot() {
@@ -91,7 +111,7 @@ function route() {
   RID++;
   if (v !== 'manage') $('#view').innerHTML = '<div class="card"><p class="muted">불러오는 중…</p></div>';
   $$('#mainTabs .tab').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-  ({ status: statusView, all: allView, research: researchView, sheet: sheetView, photos: photosView, manage: manageView }[v] || statusView)();
+  ({ status: statusView, all: allView, research: researchView, sheet: sheetView, photos: photosView, roster: rosterView, manage: manageView }[v] || statusView)();
 }
 const empty = msg => `<div class="card"><p class="muted">${msg}</p></div>`;
 
@@ -339,6 +359,83 @@ function research(gs, ph) {
 
 /* ---------- 사진 · 슬라이드쇼 ---------- */
 const PF = { g: '', day: '', tray: '' };
+/* ---------- 참가 학생 명단 (교사 전용, 서버에만 저장) ---------- */
+let RS = null, RSDIRTY = false;
+const STG = { 1: '싹', 2: '틔', 3: '움' };
+const rsSort = a => a.sort((x, y) => (+x.grade || 9) - (+y.grade || 9) || (+x.cls || 99) - (+y.cls || 99) || (+x.num || 99) - (+y.num || 99) || String(x.name).localeCompare(y.name));
+function rsParse(text) {
+  const lines = text.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+  if (!lines.length) return [];
+  const split = l => l.includes('\t') ? l.split('\t') : l.split(/\s*,\s*|\s{2,}/);
+  let cols = { grade: 0, cls: 1, num: 2, name: 3, stages: 4, group: -1, memo: -1 }, start = 0;
+  const h = split(lines[0]).map(x => x.replace(/\s/g, ''));
+  if (h.some(x => /이름|성명/.test(x))) {
+    const f = re => h.findIndex(x => re.test(x));
+    cols = { grade: f(/^학년$/), cls: f(/^반$/), num: f(/^번(호)?$/), name: f(/이름|성명/), stages: f(/단계|희망/), group: f(/모둠/), memo: f(/메모|비고/) };
+    const hb = f(/학년.*반.*번|학번/);
+    if (hb >= 0 && cols.grade < 0) cols.hakbun = hb;
+    start = 1;
+  }
+  return lines.slice(start).map(l => {
+    const c = split(l).map(x => x.trim()), g = i => i >= 0 && i < c.length ? c[i] : '';
+    let r = { grade: g(cols.grade), cls: g(cols.cls), num: g(cols.num), name: g(cols.name), stages: (g(cols.stages).match(/[123]/g) || []).join(','), group: g(cols.group), memo: g(cols.memo) };
+    if (cols.hakbun != null) { const m = g(cols.hakbun).match(/(\d+)\D+(\d+)\D+(\d+)/); if (m) Object.assign(r, { grade: m[1], cls: m[2], num: m[3] }); }
+    return r;
+  }).filter(r => r.name);
+}
+async function rosterView() {
+  const rid = RID;
+  if (!RS || !RSDIRTY) { const d = await api('/api/t/roster'); if (rid !== RID) return; RS = { rows: rsSort((d && d.rows) || []), at: d && d.updated_at }; RSDIRTY = false; }
+  const rows = RS.rows, groups = OV.groups.slice().sort((a, b) => a.nickname.localeCompare(b.nickname, 'ko', { numeric: true }));
+  const cnt = (f) => rows.filter(f).length, gAssigned = cnt(r => r.group);
+  const stg = r => String(r.stages || '').split(',').filter(Boolean);
+  const chip = (k, v) => `<span class="chip">${k} <b>${v}</b></span>`;
+  $('#view').innerHTML = `<div class="card">
+    <div class="row"><h2 style="flex:1;margin:0;white-space:nowrap;min-width:150px">참가 학생 명단</h2>
+      <button class="btn sm" id="rsAdd">＋ 학생 추가</button>
+      <button class="btn sm" id="rsPasteBtn">명단 붙여넣기</button>
+      <button class="btn sm" id="rsPrint">인쇄</button>
+      <button class="btn pri sm" id="rsSave" ${RSDIRTY ? '' : 'disabled'}>${RSDIRTY ? '저장하기' : '저장됨'}</button></div>
+    <div class="sub">교사만 볼 수 있어요. 명단은 학생 화면이나 공개 사이트 파일에는 들어가지 않고 서버(구글 스크립트)에만 저장돼요. 칸을 고친 뒤 <b>저장하기</b>를 누르세요.${RS.at ? ` · 마지막 저장 ${fmtDate(RS.at.slice(0, 10))}` : ''}</div>
+    <div class="rs-chips">${chip('전체', rows.length + '명')}${chip('1학년', cnt(r => r.grade === '1') + '명')}${chip('2학년', cnt(r => r.grade === '2') + '명')}${[1, 2, 3].map(k => chip(`${k}단계 ${STG[k]} 희망`, cnt(r => stg(r).includes(String(k))) + '명')).join('')}${chip('모둠 배정', gAssigned + ' / ' + rows.length)}</div>
+    <div id="rsPaste" class="rs-paste" hidden>
+      <p class="small muted" style="margin:0 0 6px">노션이나 엑셀 표를 첫 줄(학년·반·번호·이름·희망 단계 제목 줄)까지 복사해 붙여 넣으세요. 지금 명단은 붙여 넣은 내용으로 <b>바뀌어요</b>.</p>
+      <textarea class="in" id="rsText" rows="6" placeholder="학년	반	번호	이름	희망 단계&#10;2	1	11	홍길동	1,2"></textarea>
+      <div class="row" style="margin-top:6px"><button class="btn sm pri" id="rsApply">이 내용으로 바꾸기</button><button class="btn sm" id="rsCancel">닫기</button><span class="small muted" id="rsPrev"></span></div>
+    </div>
+    <div class="tbl-wrap"><table class="tbl rs-tbl"><thead><tr><th>학년</th><th>반</th><th>번호</th><th>이름</th><th>희망 단계</th><th>모둠</th><th>메모</th><th class="noprint"></th></tr></thead><tbody>
+    ${rows.length ? rows.map((r, i) => `<tr data-i="${i}">
+      <td><input class="in rs-in n" data-k="grade" value="${esc(r.grade)}" inputmode="numeric"></td>
+      <td><input class="in rs-in n" data-k="cls" value="${esc(r.cls)}" inputmode="numeric"></td>
+      <td><input class="in rs-in n" data-k="num" value="${esc(r.num)}" inputmode="numeric"></td>
+      <td><input class="in rs-in nm" data-k="name" value="${esc(r.name)}"></td>
+      <td class="rs-stg">${[1, 2, 3].map(k => `<label class="${stg(r).includes(String(k)) ? 'on' : ''}"><input type="checkbox" data-st="${k}" ${stg(r).includes(String(k)) ? 'checked' : ''}>${k} ${STG[k]}</label>`).join('')}</td>
+      <td><select class="in rs-in" data-k="group"><option value="">–</option>${groups.map(g => `<option ${g.nickname === r.group ? 'selected' : ''}>${esc(g.nickname)}</option>`).join('')}${r.group && !groups.some(g => g.nickname === r.group) ? `<option selected>${esc(r.group)}</option>` : ''}</select></td>
+      <td><input class="in rs-in" data-k="memo" value="${esc(r.memo)}" placeholder="메모"></td>
+      <td class="noprint"><button class="btn sm danger" data-del="${i}" title="이 학생 지우기">삭제</button></td></tr>`).join('') : `<tr><td colspan="8" class="muted" style="padding:20px">아직 명단이 없어요. ‘명단 붙여넣기’나 ‘학생 추가’로 넣어 주세요.</td></tr>`}
+    </tbody></table></div>
+    ${groups.length ? `<h3 style="margin:18px 0 8px">모둠별 구성</h3><div class="rs-groups">${groups.map(g => { const m = rows.filter(r => r.group === g.nickname); return `<div class="rs-g"><b>${esc(g.nickname)}</b><span>${m.length ? m.map(r => esc(r.name)).join(', ') : '<i class="muted">배정 없음</i>'}</span></div>`; }).join('')}</div>` : ''}
+  </div>`;
+  const dirty = () => { RSDIRTY = true; const b = $('#rsSave'); b.disabled = false; b.textContent = '저장하기'; };
+  $$('.rs-tbl tr[data-i]').forEach(tr => {
+    const r = rows[+tr.dataset.i];
+    tr.querySelectorAll('.rs-in').forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => { r[el.dataset.k] = el.value.trim(); dirty(); if (el.tagName === 'SELECT') rosterView(); }));
+    tr.querySelectorAll('[data-st]').forEach(cb => cb.onchange = () => { r.stages = [...tr.querySelectorAll('[data-st]')].filter(x => x.checked).map(x => x.dataset.st).join(','); cb.parentElement.classList.toggle('on', cb.checked); dirty(); });
+  });
+  $$('[data-del]').forEach(b => b.onclick = () => { const r = rows[+b.dataset.del]; if (!confirm(`${r.name || '이 학생'}을(를) 명단에서 지울까요? (저장하기를 눌러야 반영돼요)`)) return; rows.splice(+b.dataset.del, 1); RSDIRTY = true; rosterView(); });
+  $('#rsAdd').onclick = () => { rows.push({ grade: '', cls: '', num: '', name: '', stages: '', group: '', memo: '' }); RSDIRTY = true; rosterView(); setTimeout(() => { const ins = $$('.rs-tbl .nm'); ins[ins.length - 1]?.focus(); }, 0); };
+  $('#rsPasteBtn').onclick = () => { $('#rsPaste').hidden = false; $('#rsText').focus(); };
+  $('#rsCancel').onclick = () => { $('#rsPaste').hidden = true; };
+  $('#rsText').oninput = () => { const p = rsParse($('#rsText').value); $('#rsPrev').textContent = p.length ? `${p.length}명 인식 (예: ${p.slice(0, 2).map(r => `${r.grade}-${r.cls}-${r.num} ${r.name}`).join(', ')})` : ''; };
+  $('#rsApply').onclick = () => { const p = rsParse($('#rsText').value); if (!p.length) return toast('이름이 있는 줄을 찾지 못했어요.'); if (rows.length && !confirm(`지금 명단 ${rows.length}명을 붙여 넣은 ${p.length}명으로 바꿀까요?`)) return; RS.rows = rsSort(p.map(r => ({ ...r, group: r.group || (rows.find(o => o.name === r.name) || {}).group || '', memo: r.memo || (rows.find(o => o.name === r.name) || {}).memo || '' }))); RSDIRTY = true; rosterView(); };
+  $('#rsPrint').onclick = () => print();
+  $('#rsSave').onclick = async () => {
+    const b = $('#rsSave'); b.disabled = true; b.textContent = '저장 중…';
+    try { const d = await api('/api/t/roster', { method: 'POST', body: { rows: rows.filter(r => r.name) } }); RS = { rows: rsSort(d.rows), at: d.updated_at }; RSDIRTY = false; toast('명단을 저장했어요.'); rosterView(); }
+    catch (e) { toast(e.message); b.disabled = false; b.textContent = '저장하기'; }
+  };
+}
+window.addEventListener('beforeunload', e => { if (RSDIRTY) { e.preventDefault(); e.returnValue = ''; } });
 async function photosView() {
   const rid = RID, [ph, rs] = await Promise.all([api('/api/t/photos'), reps()]); if (rid !== RID) return;
   const P = {}; rs.forEach(g => { P[g.id] = parse(g); });
